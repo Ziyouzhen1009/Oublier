@@ -1,0 +1,76 @@
+:root {
+  /* Typography — Apple-inspired crisp system stack */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display",
+    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+
+  /* Deep Cinema Palette */
+  --bg-obsidian: #050608;
+  --bg-elevated: #0c0e13;
+
+  /* Ink Hierarchy */
+  --ink-primary: rgba(255, 255, 255, 0.94);
+  --ink-secondary: rgba(255, 255, 255, 0.58);
+  --ink-tertiary: rgba(255, 255, 255, 0.34);
+  --ink-whisper: rgba(255, 255, 255, 0.22);
+
+  /* Liquid Glass Surface Palette */
+  --glass-fill-light: rgba(255, 255, 255, 0.085);
+  --glass-fill-mid: rgba(255, 255, 255, 0.055);
+  --glass-fill-dark: rgba(12, 14, 20, 0.28);
+  --glass-rim-top: rgba(255, 255, 255, 0.44);
+  --glass-rim-side: rgba(255, 255, 255, 0.16);
+  --glass-rim-bottom: rgba(255, 255, 255, 0.12);
+  --glass-accent: rgba(214, 232, 255, 0.96);
+
+  /* Radii */
+  --radius-pill: 9999px;
+  --radius-island: 28px;
+  --radius-card: 26px;
+  --radius-control: 16px;
+
+  /* Motion */
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-obsidian);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  outline: none;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 1.5px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

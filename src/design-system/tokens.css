@@ -1,27 +1,27 @@
 :root {
-  /* Typography — Apple-inspired crisp system stack */
+  /* Typography — Apple-inspired crisp system stack + Cute Hand-Drawn Font */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display",
     "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  --font-sketch: "ZCOOL KuaiLe", "YouYuan", "Comic Sans MS", "PingFang SC", cursive, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
 
-  /* Deep Cinema Palette */
+  /* Hand-Drawn Sketch Palette */
+  --sketch-ink: #3b3d54;
+  --sketch-ink-soft: rgba(59, 61, 84, 0.66);
+  --sketch-line: rgba(59, 61, 84, 0.24);
+  --haze-ink-primary: #3b3d54;
+  --haze-ink-secondary: rgba(59, 61, 84, 0.6);
+  --haze-ink-whisper: rgba(59, 61, 84, 0.4);
+
+  /* Cinema Dark Palette */
   --bg-obsidian: #050608;
   --bg-elevated: #0c0e13;
 
-  /* Ink Hierarchy */
+  /* Ink Hierarchy (Dark Stages) */
   --ink-primary: rgba(255, 255, 255, 0.94);
-  --ink-secondary: rgba(255, 255, 255, 0.58);
-  --ink-tertiary: rgba(255, 255, 255, 0.34);
-  --ink-whisper: rgba(255, 255, 255, 0.22);
-
-  /* Liquid Glass Surface Palette */
-  --glass-fill-light: rgba(255, 255, 255, 0.085);
-  --glass-fill-mid: rgba(255, 255, 255, 0.055);
-  --glass-fill-dark: rgba(12, 14, 20, 0.28);
-  --glass-rim-top: rgba(255, 255, 255, 0.44);
-  --glass-rim-side: rgba(255, 255, 255, 0.16);
-  --glass-rim-bottom: rgba(255, 255, 255, 0.12);
-  --glass-accent: rgba(214, 232, 255, 0.96);
+  --ink-secondary: rgba(255, 255, 255, 0.6);
+  --ink-tertiary: rgba(255, 255, 255, 0.36);
+  --ink-whisper: rgba(255, 255, 255, 0.24);
 
   /* Radii */
   --radius-pill: 9999px;
@@ -48,7 +48,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-obsidian);
+  background-color: transparent;
   color: var(--ink-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -67,7 +67,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 1.5px solid rgba(255, 255, 255, 0.55);
+  outline: 1.5px solid rgba(255, 255, 255, 0.65);
   outline-offset: 2px;
 }
 

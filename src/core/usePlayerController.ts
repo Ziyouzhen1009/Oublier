@@ -1,37 +1,60 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  createMediaItemFromBrowserFile,
+  createPlaylistFromBrowserFiles,
+  openLocalMediaPaths,
   openMediaFileDialog,
-  registerLocalMedia,
   subscribeNativeDragDrop,
+  type MediaPickerFilter,
 } from "@/bridge/mediaBridge";
 import {
   closeWindow,
-  isWindowFullscreen,
-  isWindowMaximized,
   minimizeWindow,
+  readWindowSizeState,
   setWindowAlwaysOnTop,
   setWindowFullscreen,
   showAndFocusWindow,
+  subscribeWindowSizeState,
   toggleMaximizeWindow,
 } from "@/bridge/windowBridge";
 import {
+  PLAY_MODES,
   PLAYBACK_RATES,
   type HudToast,
   type MediaItem,
+  type PlayMode,
+  type PlaylistPayload,
+  type SketchTheme,
   type StageMode,
 } from "./types";
 
 const HUD_IDLE_TIMEOUT_MS = 2600;
+const THEME_STORAGE_KEY = "oublier-sketch-theme";
+
+function loadSavedTheme(): SketchTheme {
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === "pink" || raw === "colorful" || raw === "default") {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return "default";
+}
 
 export function usePlayerController() {
   const mediaElRef = useRef<HTMLMediaElement | null>(null);
   const idleTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const hudHoveredRef = useRef(false);
-  const blobUrlRef = useRef<string | null>(null);
+  const blobUrlsRef = useRef<string[]>([]);
 
-  const [media, setMedia] = useState<MediaItem | null>(null);
+  const [playlist, setPlaylist] = useState<MediaItem[]>([]);
+  const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [playlistLabel, setPlaylistLabel] = useState<string>("");
+  const [playlistOpen, setPlaylistOpen] = useState(false);
+  const [sketchTheme, setSketchThemeState] = useState<SketchTheme>(loadSavedTheme);
+
   const [mediaElement, setMediaElement] = useState<HTMLMediaElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -42,7 +65,7 @@ export function usePlayerController() {
   const [volume, setVolumeState] = useState(0.85);
   const [muted, setMuted] = useState(false);
   const [playbackRate, setPlaybackRateState] = useState(1);
-  const [loop, setLoop] = useState(false);
+  const [playMode, setPlayMode] = useState<PlayMode>("sequence");
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -53,6 +76,9 @@ export function usePlayerController() {
   const [centerPulse, setCenterPulse] = useState<{ id: number; kind: "play" | "pause" } | null>(
     null
   );
+
+  const media: MediaItem | null =
+    activeIndex >= 0 && activeIndex < playlist.length ? playlist[activeIndex] : null;
 
   const stage: StageMode = !media
     ? "sanctuary"
@@ -79,15 +105,15 @@ export function usePlayerController() {
 
   const scheduleHudHide = useCallback(() => {
     clearIdleTimer();
-    if (stage !== "cinema" || !isPlaying || hudHoveredRef.current) {
+    if (stage !== "cinema" || !isPlaying || hudHoveredRef.current || playlistOpen) {
       return;
     }
     idleTimerRef.current = window.setTimeout(() => {
-      if (!hudHoveredRef.current) {
+      if (!hudHoveredRef.current && !playlistOpen) {
         setHudVisible(false);
       }
     }, HUD_IDLE_TIMEOUT_MS);
-  }, [clearIdleTimer, isPlaying, stage]);
+  }, [clearIdleTimer, isPlaying, playlistOpen, stage]);
 
   const wakeHud = useCallback(() => {
     setHudVisible(true);
@@ -108,22 +134,27 @@ export function usePlayerController() {
   );
 
   useEffect(() => {
-    if (stage !== "cinema" || !isPlaying) {
+    if (stage !== "cinema" || !isPlaying || playlistOpen) {
       clearIdleTimer();
       setHudVisible(true);
     } else {
       scheduleHudHide();
     }
-  }, [stage, isPlaying, clearIdleTimer, scheduleHudHide]);
+  }, [stage, isPlaying, playlistOpen, clearIdleTimer, scheduleHudHide]);
 
-  const activateMediaItem = useCallback((item: MediaItem) => {
-    if (blobUrlRef.current && blobUrlRef.current !== item.streamUrl) {
-      URL.revokeObjectURL(blobUrlRef.current);
-      blobUrlRef.current = null;
+  const revokeOldBlobs = useCallback((keepUrls: Set<string>) => {
+    const remaining: string[] = [];
+    for (const url of blobUrlsRef.current) {
+      if (keepUrls.has(url)) {
+        remaining.push(url);
+      } else {
+        URL.revokeObjectURL(url);
+      }
     }
-    if (item.streamUrl.startsWith("blob:")) {
-      blobUrlRef.current = item.streamUrl;
-    }
+    blobUrlsRef.current = remaining;
+  }, []);
+
+  const prepareMediaSwitch = useCallback(() => {
     setErrorMessage(null);
     setCurrentTime(0);
     setDuration(0);
@@ -131,48 +162,158 @@ export function usePlayerController() {
     setIsLoading(true);
     setIsPlaying(false);
     setHudVisible(true);
-    setMedia(item);
   }, []);
 
-  const openFilePicker = useCallback(async () => {
-    try {
-      const item = await openMediaFileDialog();
-      if (item) {
-        activateMediaItem(item);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setErrorMessage(msg);
-      showToast(msg);
-    }
-  }, [activateMediaItem, showToast]);
+  const applyPlaylistPayload = useCallback(
+    (payload: PlaylistPayload) => {
+      const nextBlobUrls = payload.items
+        .map((item) => item.streamUrl)
+        .filter((url) => url.startsWith("blob:"));
+      revokeOldBlobs(new Set(nextBlobUrls));
+      blobUrlsRef.current = nextBlobUrls;
 
-  const openLocalPath = useCallback(
-    async (filePath: string) => {
+      prepareMediaSwitch();
+      setPlaylist(payload.items);
+      setActiveIndex(payload.activeIndex);
+      setPlaylistLabel(payload.sourceLabel);
+    },
+    [prepareMediaSwitch, revokeOldBlobs]
+  );
+
+  const selectPlaylistIndex = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= playlist.length) return;
+      if (index === activeIndex) {
+        const el = mediaElRef.current;
+        if (el) {
+          el.currentTime = 0;
+          void el.play().catch(() => {});
+        }
+        return;
+      }
+      prepareMediaSwitch();
+      setActiveIndex(index);
+    },
+    [activeIndex, playlist.length, prepareMediaSwitch]
+  );
+
+  const pickRandomOtherIndex = useCallback((len: number, current: number) => {
+    if (len <= 1) return current;
+    let next = current;
+    while (next === current) {
+      next = Math.floor(Math.random() * len);
+    }
+    return next;
+  }, []);
+
+  const playNext = useCallback(
+    (manual = true) => {
+      if (playlist.length === 0) return;
+      if (playlist.length === 1) {
+        if (manual) {
+          const el = mediaElRef.current;
+          if (el) {
+            el.currentTime = 0;
+            void el.play().catch(() => {});
+          }
+        }
+        return;
+      }
+
+      if (playMode === "shuffle") {
+        const nextIdx = pickRandomOtherIndex(playlist.length, activeIndex);
+        prepareMediaSwitch();
+        setActiveIndex(nextIdx);
+        return;
+      }
+
+      const nextIdx = activeIndex + 1;
+      if (nextIdx < playlist.length) {
+        prepareMediaSwitch();
+        setActiveIndex(nextIdx);
+      } else if (manual) {
+        prepareMediaSwitch();
+        setActiveIndex(0);
+      } else {
+        setIsPlaying(false);
+        setHudVisible(true);
+      }
+    },
+    [activeIndex, pickRandomOtherIndex, playMode, playlist.length, prepareMediaSwitch]
+  );
+
+  const playPrevious = useCallback(() => {
+    if (playlist.length === 0) return;
+    if (playlist.length === 1) {
+      const el = mediaElRef.current;
+      if (el) {
+        el.currentTime = 0;
+        setCurrentTime(0);
+        void el.play().catch(() => {});
+      }
+      return;
+    }
+
+    if (playMode === "shuffle") {
+      const prevIdx = pickRandomOtherIndex(playlist.length, activeIndex);
+      prepareMediaSwitch();
+      setActiveIndex(prevIdx);
+      return;
+    }
+
+    const prevIdx = (activeIndex - 1 + playlist.length) % playlist.length;
+    prepareMediaSwitch();
+    setActiveIndex(prevIdx);
+  }, [activeIndex, pickRandomOtherIndex, playMode, playlist.length, prepareMediaSwitch]);
+
+  // Keep latest playNext ref for media "ended" callback without re-binding listeners
+  const playNextRef = useRef(playNext);
+  useEffect(() => {
+    playNextRef.current = playNext;
+  }, [playNext]);
+
+  const openFilePicker = useCallback(
+    async (filter: MediaPickerFilter = "all") => {
       try {
-        const item = await registerLocalMedia(filePath);
-        activateMediaItem(item);
+        const payload = await openMediaFileDialog(filter);
+        if (payload) {
+          applyPlaylistPayload(payload);
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         setErrorMessage(msg);
         showToast(msg);
       }
     },
-    [activateMediaItem, showToast]
+    [applyPlaylistPayload, showToast]
   );
 
-  const openBrowserFile = useCallback(
-    (file: File) => {
-      const item = createMediaItemFromBrowserFile(file);
-      if (!item) {
+  const openLocalPaths = useCallback(
+    async (filePaths: string[]) => {
+      try {
+        const payload = await openLocalMediaPaths(filePaths);
+        applyPlaylistPayload(payload);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setErrorMessage(msg);
+        showToast(msg);
+      }
+    },
+    [applyPlaylistPayload, showToast]
+  );
+
+  const openBrowserFiles = useCallback(
+    (files: FileList | File[]) => {
+      const payload = createPlaylistFromBrowserFiles(files);
+      if (!payload) {
         const msg = "暂不支持该文件格式，请拖入常见视频或音频文件";
         setErrorMessage(msg);
         showToast(msg);
         return;
       }
-      activateMediaItem(item);
+      applyPlaylistPayload(payload);
     },
-    [activateMediaItem, showToast]
+    [applyPlaylistPayload, showToast]
   );
 
   const returnToSanctuary = useCallback(async () => {
@@ -181,10 +322,15 @@ export function usePlayerController() {
       el.pause();
     }
     if (isFullscreen) {
-      const fs = await setWindowFullscreen(false);
-      setIsFullscreen(fs);
+      const next = await setWindowFullscreen(false);
+      setIsFullscreen(next.fullscreen);
+      setIsMaximized(next.maximized);
     }
-    setMedia(null);
+    revokeOldBlobs(new Set());
+    setPlaylist([]);
+    setActiveIndex(-1);
+    setPlaylistLabel("");
+    setPlaylistOpen(false);
     setIsPlaying(false);
     setIsLoading(false);
     setCurrentTime(0);
@@ -192,7 +338,7 @@ export function usePlayerController() {
     setBuffered(0);
     setErrorMessage(null);
     setHudVisible(true);
-  }, [isFullscreen]);
+  }, [isFullscreen, revokeOldBlobs]);
 
   const bindMediaElement = useCallback((el: HTMLMediaElement | null) => {
     mediaElRef.current = el;
@@ -205,8 +351,8 @@ export function usePlayerController() {
     mediaElement.volume = volume;
     mediaElement.muted = muted;
     mediaElement.playbackRate = playbackRate;
-    mediaElement.loop = loop;
-  }, [mediaElement, volume, muted, playbackRate, loop]);
+    mediaElement.loop = playMode === "loop-one";
+  }, [mediaElement, volume, muted, playbackRate, playMode]);
 
   // Attach media DOM events once the actual <video>/<audio> element is mounted
   useEffect(() => {
@@ -254,11 +400,9 @@ export function usePlayerController() {
       setCurrentTime(el.currentTime);
     };
     const onEnded = () => {
-      if (!el.loop) {
-        setIsPlaying(false);
-        setCurrentTime(Number.isFinite(el.duration) ? el.duration : el.currentTime);
-        setHudVisible(true);
-      }
+      if (el.loop) return;
+      setCurrentTime(Number.isFinite(el.duration) ? el.duration : el.currentTime);
+      playNextRef.current(false);
     };
     const onTimeUpdate = () => setCurrentTime(el.currentTime);
     const onSeeked = () => setCurrentTime(el.currentTime);
@@ -284,7 +428,6 @@ export function usePlayerController() {
     el.addEventListener("progress", onProgress);
     el.addEventListener("error", onError);
 
-    // Handle the case where metadata already loaded before listeners attached
     if (el.readyState >= 1) {
       onLoadedMetadata();
     }
@@ -404,25 +547,40 @@ export function usePlayerController() {
     wakeHud();
   }, [playbackRate, showToast, wakeHud]);
 
-  const toggleLoop = useCallback(() => {
-    setLoop((prev) => {
-      const next = !prev;
-      showToast(next ? "单曲循环已开启" : "单曲循环已关闭", "loop");
-      return next;
-    });
+  const cyclePlayMode = useCallback(() => {
+    const idx = PLAY_MODES.indexOf(playMode);
+    const next = PLAY_MODES[(idx + 1) % PLAY_MODES.length];
+    setPlayMode(next);
+    if (next === "sequence") {
+      showToast("顺序连播", "loop");
+    } else if (next === "loop-one") {
+      showToast("单曲循环", "loop-one");
+    } else {
+      showToast("随机播放", "shuffle");
+    }
     wakeHud();
-  }, [showToast, wakeHud]);
+  }, [playMode, showToast, wakeHud]);
+
+  const togglePlaylistDrawer = useCallback(() => {
+    setPlaylistOpen((prev) => !prev);
+    wakeHud();
+  }, [wakeHud]);
+
+  const closePlaylistDrawer = useCallback(() => {
+    setPlaylistOpen(false);
+  }, []);
 
   const toggleFullscreen = useCallback(async () => {
     const next = await setWindowFullscreen(!isFullscreen);
-    setIsFullscreen(next);
+    setIsFullscreen(next.fullscreen);
+    setIsMaximized(next.maximized);
     wakeHud();
   }, [isFullscreen, wakeHud]);
 
   const togglePin = useCallback(async () => {
     const next = await setWindowAlwaysOnTop(!isPinned);
     setIsPinned(next);
-    showToast(next ? "窗口已置顶" : "已取消置顶", "pin");
+    showToast(next ? "置顶" : "取消置顶", "pin");
   }, [isPinned, showToast]);
 
   const handleMinimize = useCallback(() => {
@@ -431,37 +589,64 @@ export function usePlayerController() {
 
   const handleToggleMaximize = useCallback(async () => {
     const next = await toggleMaximizeWindow();
-    setIsMaximized(next);
+    setIsMaximized(next.maximized);
+    setIsFullscreen(next.fullscreen);
   }, []);
 
+  const setSketchTheme = useCallback((next: SketchTheme) => {
+    setSketchThemeState(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // During playback, clicking Close returns cleanly to the Home screen instead of quitting the app
   const handleClose = useCallback(() => {
+    if (media) {
+      void returnToSanctuary();
+      return;
+    }
     void closeWindow();
-  }, []);
+  }, [media, returnToSanctuary]);
 
-  // Subscribe to native Tauri drag-and-drop & sync initial window states
+  // Subscribe to native Tauri drag-and-drop & live window resize state
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
+    let cleanupDrop: (() => void) | undefined;
+    let cleanupResize: (() => void) | undefined;
+
     void subscribeNativeDragDrop({
       onDragEnter: () => setIsDraggingFile(true),
       onDragLeave: () => setIsDraggingFile(false),
       onFileDrop: (paths) => {
         setIsDraggingFile(false);
-        if (paths[0]) {
-          void openLocalPath(paths[0]);
+        if (paths.length > 0) {
+          void openLocalPaths(paths);
         }
       },
     }).then((fn) => {
-      cleanup = fn;
+      cleanupDrop = fn;
+    });
+
+    void subscribeWindowSizeState((state) => {
+      setIsMaximized(state.maximized);
+      setIsFullscreen(state.fullscreen);
+    }).then((fn) => {
+      cleanupResize = fn;
     });
 
     void showAndFocusWindow().catch(() => {});
-    void isWindowMaximized().then(setIsMaximized);
-    void isWindowFullscreen().then(setIsFullscreen);
+    void readWindowSizeState().then((state) => {
+      setIsMaximized(state.maximized);
+      setIsFullscreen(state.fullscreen);
+    });
 
     return () => {
-      cleanup?.();
+      cleanupDrop?.();
+      cleanupResize?.();
     };
-  }, [openLocalPath]);
+  }, [openLocalPaths]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -472,10 +657,20 @@ export function usePlayerController() {
         return;
       }
 
-      if (event.key === "Escape" && isFullscreen) {
-        event.preventDefault();
-        void setWindowFullscreen(false).then(setIsFullscreen);
-        return;
+      if (event.key === "Escape") {
+        if (playlistOpen) {
+          event.preventDefault();
+          setPlaylistOpen(false);
+          return;
+        }
+        if (isFullscreen) {
+          event.preventDefault();
+          void setWindowFullscreen(false).then((next) => {
+            setIsFullscreen(next.fullscreen);
+            setIsMaximized(next.maximized);
+          });
+          return;
+        }
       }
 
       if (!media) return;
@@ -505,6 +700,20 @@ export function usePlayerController() {
           event.preventDefault();
           toggleMute();
           break;
+        case "KeyL":
+          event.preventDefault();
+          togglePlaylistDrawer();
+          break;
+        case "BracketLeft":
+        case "PageUp":
+          event.preventDefault();
+          playPrevious();
+          break;
+        case "BracketRight":
+        case "PageDown":
+          event.preventDefault();
+          playNext(true);
+          break;
         case "KeyF":
           if (stage === "cinema") {
             event.preventDefault();
@@ -520,12 +729,16 @@ export function usePlayerController() {
     isFullscreen,
     media,
     openFilePicker,
+    playNext,
+    playPrevious,
+    playlistOpen,
     seekBy,
     setVolume,
     stage,
     toggleFullscreen,
     toggleMute,
     togglePlay,
+    togglePlaylistDrawer,
     volume,
   ]);
 
@@ -534,12 +747,18 @@ export function usePlayerController() {
     return () => {
       clearIdleTimer();
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+      revokeOldBlobs(new Set());
     };
-  }, [clearIdleTimer]);
+  }, [clearIdleTimer, revokeOldBlobs]);
 
   return {
     media,
+    playlist,
+    activeIndex,
+    playlistLabel,
+    playlistOpen,
+    sketchTheme,
+    setSketchTheme,
     stage,
     isPlaying,
     isLoading,
@@ -550,7 +769,7 @@ export function usePlayerController() {
     volume,
     muted,
     playbackRate,
-    loop,
+    playMode,
     isFullscreen,
     isMaximized,
     isPinned,
@@ -564,15 +783,20 @@ export function usePlayerController() {
     wakeHud,
     setHudHovered,
     openFilePicker,
-    openBrowserFile,
+    openBrowserFiles,
     returnToSanctuary,
+    selectPlaylistIndex,
+    playNext,
+    playPrevious,
+    togglePlaylistDrawer,
+    closePlaylistDrawer,
     togglePlay,
     seekTo,
     seekBy,
     setVolume,
     toggleMute,
     cyclePlaybackRate,
-    toggleLoop,
+    cyclePlayMode,
     toggleFullscreen,
     togglePin,
     handleMinimize,

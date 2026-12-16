@@ -2,6 +2,10 @@ export type MediaKind = "video" | "audio";
 
 export type StageMode = "sanctuary" | "cinema" | "soundscape";
 
+export type PlayMode = "sequence" | "loop-one" | "shuffle";
+
+export type SketchTheme = "default" | "pink" | "colorful";
+
 export interface MediaItem {
   id: string;
   path: string;
@@ -13,13 +17,33 @@ export interface MediaItem {
   streamUrl: string;
 }
 
+export interface PlaylistPayload {
+  items: MediaItem[];
+  activeIndex: number;
+  sourceLabel: string;
+}
+
 export interface HudToast {
   id: number;
   label: string;
-  icon?: "play" | "pause" | "volume" | "mute" | "seek-back" | "seek-forward" | "speed" | "pin" | "loop";
+  icon?:
+    | "play"
+    | "pause"
+    | "volume"
+    | "mute"
+    | "seek-back"
+    | "seek-forward"
+    | "speed"
+    | "pin"
+    | "loop"
+    | "loop-one"
+    | "shuffle"
+    | "playlist";
 }
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+
+export const PLAY_MODES: readonly PlayMode[] = ["sequence", "loop-one", "shuffle"];
 
 export const VIDEO_EXTS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "ogv", "avi"]);
 export const AUDIO_EXTS = new Set(["mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "weba"]);

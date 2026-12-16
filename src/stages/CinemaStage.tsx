@@ -1,11 +1,16 @@
 import { useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { FolderOpen, Pause, Play } from "lucide-react";
 import { LiquidGlass } from "@/design-system/LiquidGlass";
-import type { MediaItem } from "@/core/types";
+import {
+  SketchFolderIcon,
+  SketchPauseIcon,
+  SketchPlayMiniIcon,
+} from "@/components/sketch/SketchIcons";
+import type { MediaItem, SketchTheme } from "@/core/types";
 
 interface CinemaStageProps {
   media: MediaItem;
+  theme: SketchTheme;
   isLoading: boolean;
   errorMessage: string | null;
   hudVisible: boolean;
@@ -18,6 +23,7 @@ interface CinemaStageProps {
 
 export function CinemaStage({
   media,
+  theme,
   isLoading,
   errorMessage,
   hudVisible,
@@ -70,14 +76,14 @@ export function CinemaStage({
         onDoubleClick={handleVideoDoubleClick}
       />
 
-      {/* Fleeting Liquid Glass play/pause confirmation emblem */}
+      {/* Fleeting Hand-Drawn Play Triangle / Pause confirmation pulse */}
       <AnimatePresence>
         {centerPulse && (
           <motion.div
             key={centerPulse.id}
             className="center-pulse-anchor"
             initial={{ opacity: 0, scale: 0.72 }}
-            animate={{ opacity: [0, 0.95, 0], scale: [0.76, 1.04, 1.18] }}
+            animate={{ opacity: [0, 0.96, 0], scale: [0.76, 1.05, 1.18] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
           >
@@ -90,9 +96,13 @@ export function CinemaStage({
               contentClassName="center-pulse-orb-inner"
             >
               {centerPulse.kind === "play" ? (
-                <Play size={26} fill="currentColor" style={{ marginLeft: 3 }} />
+                <SketchPlayMiniIcon
+                  size={34}
+                  colorful={theme === "colorful"}
+                  className="play-orb-sketch-tri"
+                />
               ) : (
-                <Pause size={26} fill="currentColor" />
+                <SketchPauseIcon size={30} colorful={theme === "colorful"} />
               )}
             </LiquidGlass>
           </motion.div>
@@ -135,7 +145,7 @@ export function CinemaStage({
                 className="primary-glass-btn"
                 onClick={onOpenFile}
               >
-                <FolderOpen size={15} strokeWidth={1.8} />
+                <SketchFolderIcon size={16} />
                 <span>选择其他文件</span>
               </button>
             </LiquidGlass>

@@ -22,6 +22,7 @@ pub struct MediaRegistry {
     session_token: String,
     counter: Arc<AtomicU64>,
     entries: Arc<RwLock<HashMap<String, RegisteredMedia>>>,
+    path_index: Arc<RwLock<HashMap<PathBuf, String>>>,
 }
 
 impl MediaRegistry {
@@ -48,6 +49,7 @@ impl MediaRegistry {
             session_token,
             counter: Arc::new(AtomicU64::new(1)),
             entries: Arc::new(RwLock::new(HashMap::new())),
+            path_index: Arc::new(RwLock::new(HashMap::new())),
         };
 
         let server_registry = registry.clone();
@@ -95,15 +97,33 @@ impl MediaRegistry {
     }
 
     pub fn register(&self, path: PathBuf, mime_type: String) -> Result<(String, String), String> {
+        if let Ok(index_guard) = self.path_index.read() {
+            if let Some(existing_id) = index_guard.get(&path) {
+                let url = format!(
+                    "http://127.0.0.1:{}/media/{}/{}",
+                    self.port, self.session_token, existing_id
+                );
+                return Ok((existing_id.clone(), url));
+            }
+        }
+
         let id_num = self.counter.fetch_add(1, Ordering::Relaxed);
         let id = format!("m{id_num}");
-        let entry = RegisteredMedia { path, mime_type };
+        let entry = RegisteredMedia {
+            path: path.clone(),
+            mime_type,
+        };
 
-        let mut guard = self
-            .entries
-            .write()
-            .map_err(|_| "Media registry lock poisoned".to_string())?;
-        guard.insert(id.clone(), entry);
+        {
+            let mut guard = self
+                .entries
+                .write()
+                .map_err(|_| "Media registry lock poisoned".to_string())?;
+            guard.insert(id.clone(), entry);
+        }
+        if let Ok(mut index_guard) = self.path_index.write() {
+            index_guard.insert(path, id.clone());
+        }
 
         let url = format!(
             "http://127.0.0.1:{}/media/{}/{}",

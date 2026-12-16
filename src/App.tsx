@@ -5,6 +5,7 @@ import { LiquidGlass } from "@/design-system/LiquidGlass";
 import { usePlayerController } from "@/core/usePlayerController";
 import { TopBar } from "@/components/hud/TopBar";
 import { ControlIsland } from "@/components/hud/ControlIsland";
+import { PlaylistDrawer } from "@/components/hud/PlaylistDrawer";
 import { ToastPill } from "@/components/hud/ToastPill";
 import { SanctuaryStage } from "@/stages/SanctuaryStage";
 import { CinemaStage } from "@/stages/CinemaStage";
@@ -31,28 +32,45 @@ export function App() {
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     player.setIsDraggingFile(false);
-    const file = e.dataTransfer?.files?.[0];
-    if (file) {
-      player.openBrowserFile(file);
+    if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+      player.openBrowserFiles(e.dataTransfer.files);
     }
   };
 
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
     if (!player.media) return;
-    if ((e.target as HTMLElement).closest(".control-island")) return;
+    const target = e.target as HTMLElement;
+    if (target.closest(".control-island") || target.closest(".playlist-drawer")) {
+      return;
+    }
     const delta = e.deltaY < 0 ? 0.05 : -0.05;
     player.setVolume(player.volume + delta);
   };
 
+  const shellTheme =
+    player.stage === "sanctuary"
+      ? "frost"
+      : player.stage === "soundscape"
+        ? "soundscape"
+        : "cinema";
+
+  const isWindowExpanded = player.isMaximized || player.isFullscreen;
+
   return (
     <div
       className="oublier-shell"
+      data-theme={shellTheme}
+      data-palette={player.sketchTheme}
+      data-expanded={isWindowExpanded ? "true" : "false"}
       onMouseMove={player.wakeHud}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onWheel={handleWheel}
     >
+      {/* Precision Apple rounded chamfered glass bevel framing the window */}
+      <div className="window-chamfer-frame" aria-hidden="true" />
+
       {/* Global procedural optical refraction filter definitions */}
       <LiquidGlassDefs />
 
@@ -61,10 +79,14 @@ export function App() {
         visible={player.stage !== "cinema" || player.hudVisible}
         stage={player.stage}
         media={player.media}
+        playlistIndex={player.activeIndex}
+        playlistCount={player.playlist.length}
         isMaximized={player.isMaximized}
+        isFullscreen={player.isFullscreen}
         isPinned={player.isPinned}
         onBack={() => void player.returnToSanctuary()}
         onOpenFile={() => void player.openFilePicker()}
+        onTogglePlaylist={player.togglePlaylistDrawer}
         onTogglePin={() => void player.togglePin()}
         onMinimize={player.handleMinimize}
         onToggleMaximize={() => void player.handleToggleMaximize()}
@@ -81,9 +103,11 @@ export function App() {
           {player.stage === "sanctuary" && (
             <SanctuaryStage
               key="sanctuary"
+              theme={player.sketchTheme}
+              onThemeChange={player.setSketchTheme}
               isDraggingFile={player.isDraggingFile}
               errorMessage={player.errorMessage}
-              onOpenFile={() => void player.openFilePicker()}
+              onOpenFile={(filter) => void player.openFilePicker(filter)}
             />
           )}
 
@@ -91,12 +115,19 @@ export function App() {
             <CinemaStage
               key={`cinema-${player.media.id}`}
               media={player.media}
+              theme={player.sketchTheme}
               isLoading={player.isLoading}
               errorMessage={player.errorMessage}
               hudVisible={player.hudVisible}
               centerPulse={player.centerPulse}
               bindMediaElement={player.bindMediaElement}
-              onTogglePlay={player.togglePlay}
+              onTogglePlay={(withPulse) => {
+                if (player.playlistOpen) {
+                  player.closePlaylistDrawer();
+                  return;
+                }
+                player.togglePlay(withPulse);
+              }}
               onToggleFullscreen={() => void player.toggleFullscreen()}
               onOpenFile={() => void player.openFilePicker()}
             />
@@ -109,12 +140,31 @@ export function App() {
               isPlaying={player.isPlaying}
               errorMessage={player.errorMessage}
               bindMediaElement={player.bindMediaElement}
-              onTogglePlay={() => player.togglePlay(false)}
+              onTogglePlay={() => {
+                if (player.playlistOpen) {
+                  player.closePlaylistDrawer();
+                  return;
+                }
+                player.togglePlay(false);
+              }}
               onOpenFile={() => void player.openFilePicker()}
             />
           )}
         </AnimatePresence>
       </main>
+
+      {/* Floating Right-Edge Liquid Glass Playlist Drawer */}
+      <PlaylistDrawer
+        open={player.playlistOpen}
+        items={player.playlist}
+        activeIndex={player.activeIndex}
+        sourceLabel={player.playlistLabel}
+        isPlaying={player.isPlaying}
+        onSelect={player.selectPlaylistIndex}
+        onOpenFiles={() => void player.openFilePicker()}
+        onClose={player.closePlaylistDrawer}
+        onHoverChange={player.setHudHovered}
+      />
 
       {/* Unified Floating Liquid Glass Control Island (shared by Cinema & Soundscape) */}
       <AnimatePresence>
@@ -122,6 +172,7 @@ export function App() {
           <ControlIsland
             visible={player.stage !== "cinema" || player.hudVisible}
             stage={player.stage}
+            theme={player.sketchTheme}
             isPlaying={player.isPlaying}
             currentTime={player.currentTime}
             duration={player.duration}
@@ -129,17 +180,21 @@ export function App() {
             volume={player.volume}
             muted={player.muted}
             playbackRate={player.playbackRate}
-            loop={player.loop}
+            playMode={player.playMode}
+            playlistCount={player.playlist.length}
+            playlistOpen={player.playlistOpen}
             isFullscreen={player.isFullscreen}
             onTogglePlay={() => player.togglePlay(false)}
             onSeekTo={player.seekTo}
             onSeekBy={player.seekBy}
+            onPrevious={player.playPrevious}
+            onNext={() => player.playNext(true)}
             onVolumeChange={(v) => player.setVolume(v, true)}
             onToggleMute={player.toggleMute}
             onCycleRate={player.cyclePlaybackRate}
-            onToggleLoop={player.toggleLoop}
+            onCyclePlayMode={player.cyclePlayMode}
+            onTogglePlaylist={player.togglePlaylistDrawer}
             onToggleFullscreen={() => void player.toggleFullscreen()}
-            onOpenFile={() => void player.openFilePicker()}
             onHoverChange={player.setHudHovered}
           />
         )}
@@ -163,7 +218,7 @@ export function App() {
               className="global-drop-card"
               contentClassName="global-drop-card-inner"
             >
-              <span>松手切换为新的视频或音频</span>
+              <span>松手切换播放</span>
             </LiquidGlass>
           </motion.div>
         )}
@@ -171,4 +226,5 @@ export function App() {
     </div>
   );
 }
+
 export default App;

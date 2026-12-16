@@ -1,24 +1,25 @@
 import { useCallback, useRef, useState, type PointerEvent } from "react";
 import { motion } from "motion/react";
-import {
-  FolderOpen,
-  Maximize,
-  Minimize,
-  Pause,
-  Play,
-  Repeat,
-  RotateCcw,
-  RotateCw,
-  Volume1,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
 import { LiquidGlass } from "@/design-system/LiquidGlass";
-import { formatTime, type StageMode } from "@/core/types";
+import {
+  SketchForward10Icon,
+  SketchFullscreenIcon,
+  SketchPauseIcon,
+  SketchPlaylistIcon,
+  SketchPlayMiniIcon,
+  SketchRepeatIcon,
+  SketchRewind10Icon,
+  SketchShuffleIcon,
+  SketchSkipBackIcon,
+  SketchSkipForwardIcon,
+  SketchVolumeIcon,
+} from "@/components/sketch/SketchIcons";
+import { formatTime, type PlayMode, type SketchTheme, type StageMode } from "@/core/types";
 
 interface ControlIslandProps {
   visible: boolean;
   stage: StageMode;
+  theme: SketchTheme;
   isPlaying: boolean;
   currentTime: number;
   duration: number;
@@ -26,23 +27,28 @@ interface ControlIslandProps {
   volume: number;
   muted: boolean;
   playbackRate: number;
-  loop: boolean;
+  playMode: PlayMode;
+  playlistCount: number;
+  playlistOpen: boolean;
   isFullscreen: boolean;
   onTogglePlay: () => void;
   onSeekTo: (time: number) => void;
   onSeekBy: (delta: number) => void;
+  onPrevious: () => void;
+  onNext: () => void;
   onVolumeChange: (volume: number) => void;
   onToggleMute: () => void;
   onCycleRate: () => void;
-  onToggleLoop: () => void;
+  onCyclePlayMode: () => void;
+  onTogglePlaylist: () => void;
   onToggleFullscreen: () => void;
-  onOpenFile: () => void;
   onHoverChange: (hovered: boolean) => void;
 }
 
 export function ControlIsland({
   visible,
   stage,
+  theme,
   isPlaying,
   currentTime,
   duration,
@@ -50,17 +56,21 @@ export function ControlIsland({
   volume,
   muted,
   playbackRate,
-  loop,
+  playMode,
+  playlistCount,
+  playlistOpen,
   isFullscreen,
   onTogglePlay,
   onSeekTo,
   onSeekBy,
+  onPrevious,
+  onNext,
   onVolumeChange,
   onToggleMute,
   onCycleRate,
-  onToggleLoop,
+  onCyclePlayMode,
+  onTogglePlaylist,
   onToggleFullscreen,
-  onOpenFile,
   onHoverChange,
 }: ControlIslandProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -130,8 +140,18 @@ export function ControlIsland({
   };
 
   const effectiveVolume = muted ? 0 : volume;
-  const VolumeIcon =
-    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
+  const volumeLevel =
+    effectiveVolume === 0 ? "mute" : effectiveVolume < 0.5 ? "low" : "high";
+
+  const playModeTitle =
+    playMode === "loop-one"
+      ? "单曲循环"
+      : playMode === "shuffle"
+        ? "随机播放"
+        : "顺序连播";
+
+  const hasMultiple = playlistCount > 1;
+  const isColorful = theme === "colorful";
 
   const displayedCurrentTime =
     scrubRatio !== null ? scrubRatio * safeDuration : currentTime;
@@ -190,153 +210,180 @@ export function ControlIsland({
               tabIndex={0}
             >
               <div className="liquid-timeline-rail">
-              <div
-                className="liquid-timeline-buffered"
-                style={{ width: `${bufferedRatio * 100}%` }}
-              />
-              <div
-                className="liquid-timeline-fill"
-                style={{ width: `${progressRatio * 100}%` }}
-              />
-              <div
-                className="liquid-timeline-thumb"
-                style={{ left: `${progressRatio * 100}%` }}
-              />
-            </div>
-          </div>
-
-          <span className="time-readout time-readout-end tabular-nums">
-            {formatTime(safeDuration)}
-          </span>
-        </div>
-
-        {/* Row 2: Sculpted Transport Controls */}
-        <div className="transport-row">
-          {/* Left Cluster: Volume & Speed */}
-          <div className="transport-cluster transport-cluster-left">
-            <div className="volume-capsule">
-              <button
-                type="button"
-                className="lg-icon-btn"
-                onClick={onToggleMute}
-                title={muted ? "取消静音 (M)" : "静音 (M)"}
-                aria-label="静音切换"
-              >
-                <VolumeIcon size={17} strokeWidth={1.7} />
-              </button>
-              <div className="volume-slider-wrap">
-                <input
-                  type="range"
-                  className="liquid-volume-range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={effectiveVolume}
-                  onChange={(e) => onVolumeChange(Number(e.target.value))}
-                  aria-label="音量调节"
-                  style={{
-                    ["--vol-pct" as string]: `${Math.round(effectiveVolume * 100)}%`,
-                  }}
+                <div
+                  className="liquid-timeline-buffered"
+                  style={{ width: `${bufferedRatio * 100}%` }}
+                />
+                <div
+                  className="liquid-timeline-fill"
+                  style={{ width: `${progressRatio * 100}%` }}
+                />
+                <div
+                  className="liquid-timeline-thumb"
+                  style={{ left: `${progressRatio * 100}%` }}
                 />
               </div>
             </div>
 
-            <button
-              type="button"
-              className="rate-pill tabular-nums"
-              onClick={onCycleRate}
-              title="切换播放倍速"
-              data-active={playbackRate !== 1 ? "true" : "false"}
-            >
-              {playbackRate}×
-            </button>
+            <span className="time-readout time-readout-end tabular-nums">
+              {formatTime(safeDuration)}
+            </span>
           </div>
 
-          {/* Center Cluster: Primary Play Orb */}
-          <div className="transport-cluster transport-cluster-center">
-            <button
-              type="button"
-              className="lg-icon-btn skip-btn"
-              onClick={() => onSeekBy(-10)}
-              title="后退 10 秒"
-              aria-label="后退 10 秒"
-            >
-              <RotateCcw size={17} strokeWidth={1.7} />
-            </button>
+          {/* Row 2: Hand-Drawn Transport Controls */}
+          <div className="transport-row">
+            {/* Left Cluster: Volume & Speed */}
+            <div className="transport-cluster transport-cluster-left">
+              <div className="volume-capsule">
+                <button
+                  type="button"
+                  className="lg-icon-btn"
+                  onClick={onToggleMute}
+                  title={muted ? "取消静音" : "静音"}
+                  aria-label="静音切换"
+                >
+                  <SketchVolumeIcon size={18} level={volumeLevel} />
+                </button>
+                <div className="volume-slider-wrap">
+                  <input
+                    type="range"
+                    className="liquid-volume-range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={effectiveVolume}
+                    onChange={(e) => onVolumeChange(Number(e.target.value))}
+                    aria-label="音量调节"
+                    style={{
+                      ["--vol-pct" as string]: `${Math.round(effectiveVolume * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
 
-            <motion.button
-              type="button"
-              className="play-orb-btn"
-              onClick={onTogglePlay}
-              whileHover={{ scale: 1.06 }}
-              whileTap={{ scale: 0.92 }}
-              transition={{ type: "spring", stiffness: 520, damping: 28 }}
-              title={isPlaying ? "暂停 (Space)" : "播放 (Space)"}
-              aria-label={isPlaying ? "暂停" : "播放"}
-            >
-              {isPlaying ? (
-                <Pause size={19} strokeWidth={2.1} fill="currentColor" />
-              ) : (
-                <Play
-                  size={19}
-                  strokeWidth={2.1}
-                  fill="currentColor"
-                  style={{ marginLeft: 2 }}
-                />
+              <button
+                type="button"
+                className="rate-pill tabular-nums"
+                onClick={onCycleRate}
+                title="切换播放倍速"
+                data-active={playbackRate !== 1 ? "true" : "false"}
+              >
+                {playbackRate}×
+              </button>
+            </div>
+
+            {/* Center Cluster: Hand-Drawn Prev, -10s, Signature Play Triangle Orb, +10s, Next */}
+            <div className="transport-cluster transport-cluster-center">
+              {hasMultiple && (
+                <button
+                  type="button"
+                  className="lg-icon-btn"
+                  onClick={onPrevious}
+                  title="上一项"
+                  aria-label="上一项"
+                >
+                  <SketchSkipBackIcon size={18} />
+                </button>
               )}
-            </motion.button>
 
-            <button
-              type="button"
-              className="lg-icon-btn skip-btn"
-              onClick={() => onSeekBy(10)}
-              title="前进 10 秒"
-              aria-label="前进 10 秒"
-            >
-              <RotateCw size={17} strokeWidth={1.7} />
-            </button>
-          </div>
+              <button
+                type="button"
+                className="lg-icon-btn skip-btn"
+                onClick={() => onSeekBy(-10)}
+                title="后退 10 秒"
+                aria-label="后退 10 秒"
+              >
+                <SketchRewind10Icon size={18} />
+              </button>
 
-          {/* Right Cluster: Loop, Open, Fullscreen */}
-          <div className="transport-cluster transport-cluster-right">
-            <button
-              type="button"
-              className="lg-icon-btn"
-              data-active={loop ? "true" : "false"}
-              onClick={onToggleLoop}
-              title={loop ? "关闭循环播放" : "开启循环播放"}
-              aria-label="循环播放"
-            >
-              <Repeat size={15.5} strokeWidth={1.7} />
-            </button>
+              <motion.button
+                type="button"
+                className="play-orb-btn"
+                onClick={onTogglePlay}
+                whileHover={{ scale: 1.08, rotate: -2 }}
+                whileTap={{ scale: 0.91, rotate: 1 }}
+                transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                title={isPlaying ? "暂停" : "播放"}
+                aria-label={isPlaying ? "暂停" : "播放"}
+              >
+                {isPlaying ? (
+                  <SketchPauseIcon size={23} colorful={isColorful} />
+                ) : (
+                  <SketchPlayMiniIcon
+                    size={25}
+                    colorful={isColorful}
+                    className="play-orb-sketch-tri"
+                  />
+                )}
+              </motion.button>
 
-            <button
-              type="button"
-              className="lg-icon-btn"
-              onClick={onOpenFile}
-              title="打开本地媒体 (Ctrl+O)"
-              aria-label="打开本地媒体"
-            >
-              <FolderOpen size={16} strokeWidth={1.7} />
-            </button>
+              <button
+                type="button"
+                className="lg-icon-btn skip-btn"
+                onClick={() => onSeekBy(10)}
+                title="前进 10 秒"
+                aria-label="前进 10 秒"
+              >
+                <SketchForward10Icon size={18} />
+              </button>
 
-            {stage === "cinema" && (
+              {hasMultiple && (
+                <button
+                  type="button"
+                  className="lg-icon-btn"
+                  onClick={onNext}
+                  title="下一项"
+                  aria-label="下一项"
+                >
+                  <SketchSkipForwardIcon size={18} />
+                </button>
+              )}
+            </div>
+
+            {/* Right Cluster: Play Mode, Playlist Drawer, Fullscreen */}
+            <div className="transport-cluster transport-cluster-right">
               <button
                 type="button"
                 className="lg-icon-btn"
-                data-active={isFullscreen ? "true" : "false"}
-                onClick={onToggleFullscreen}
-                title={isFullscreen ? "退出全屏 (F)" : "全屏沉浸 (F)"}
-                aria-label="全屏切换"
+                data-active={playMode !== "sequence" ? "true" : "false"}
+                onClick={onCyclePlayMode}
+                title={playModeTitle}
+                aria-label={playModeTitle}
               >
-                {isFullscreen ? (
-                  <Minimize size={16} strokeWidth={1.7} />
+                {playMode === "shuffle" ? (
+                  <SketchShuffleIcon size={17} />
                 ) : (
-                  <Maximize size={16} strokeWidth={1.7} />
+                  <SketchRepeatIcon size={17} one={playMode === "loop-one"} />
                 )}
               </button>
-            )}
-          </div>
+
+              <button
+                type="button"
+                className="lg-icon-btn playlist-toggle-btn"
+                data-active={playlistOpen ? "true" : "false"}
+                onClick={onTogglePlaylist}
+                title="播放列表"
+                aria-label="播放列表"
+              >
+                <SketchPlaylistIcon size={18} />
+                {hasMultiple && !playlistOpen && (
+                  <span className="playlist-btn-dot" aria-hidden="true" />
+                )}
+              </button>
+
+              {stage === "cinema" && (
+                <button
+                  type="button"
+                  className="lg-icon-btn"
+                  data-active={isFullscreen ? "true" : "false"}
+                  onClick={onToggleFullscreen}
+                  title={isFullscreen ? "退出全屏" : "全屏"}
+                  aria-label="全屏切换"
+                >
+                  <SketchFullscreenIcon size={17} exit={isFullscreen} />
+                </button>
+              )}
+            </div>
           </div>
         </LiquidGlass>
       </div>

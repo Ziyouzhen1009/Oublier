@@ -1,14 +1,15 @@
 import { AnimatePresence, motion } from "motion/react";
-import {
-  Gauge,
-  Pin,
-  Repeat,
-  RotateCcw,
-  RotateCw,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
 import { LiquidGlass } from "@/design-system/LiquidGlass";
+import {
+  SketchForward10Icon,
+  SketchPinIcon,
+  SketchPlaylistIcon,
+  SketchRepeatIcon,
+  SketchRewind10Icon,
+  SketchShuffleIcon,
+  SketchSpeedIcon,
+  SketchVolumeIcon,
+} from "@/components/sketch/SketchIcons";
 import type { HudToast } from "@/core/types";
 
 interface ToastPillProps {
@@ -19,19 +20,25 @@ export function ToastPill({ toast }: ToastPillProps) {
   const renderIcon = (icon?: HudToast["icon"]) => {
     switch (icon) {
       case "volume":
-        return <Volume2 size={14} strokeWidth={1.8} />;
+        return <SketchVolumeIcon size={15} level="high" />;
       case "mute":
-        return <VolumeX size={14} strokeWidth={1.8} />;
+        return <SketchVolumeIcon size={15} level="mute" />;
       case "seek-back":
-        return <RotateCcw size={14} strokeWidth={1.8} />;
+        return <SketchRewind10Icon size={15} />;
       case "seek-forward":
-        return <RotateCw size={14} strokeWidth={1.8} />;
+        return <SketchForward10Icon size={15} />;
       case "speed":
-        return <Gauge size={14} strokeWidth={1.8} />;
+        return <SketchSpeedIcon size={15} />;
       case "pin":
-        return <Pin size={13.5} strokeWidth={1.8} />;
+        return <SketchPinIcon size={15} />;
       case "loop":
-        return <Repeat size={13.5} strokeWidth={1.8} />;
+        return <SketchRepeatIcon size={15} />;
+      case "loop-one":
+        return <SketchRepeatIcon size={15} one />;
+      case "shuffle":
+        return <SketchShuffleIcon size={15} />;
+      case "playlist":
+        return <SketchPlaylistIcon size={15} />;
       default:
         return null;
     }

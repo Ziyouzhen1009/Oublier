@@ -1,24 +1,28 @@
 import { AnimatePresence, motion } from "motion/react";
-import {
-  ChevronLeft,
-  FolderOpen,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Pin,
-  X,
-} from "lucide-react";
 import { LiquidGlass } from "@/design-system/LiquidGlass";
+import {
+  SketchBackIcon,
+  SketchCloseIcon,
+  SketchFolderIcon,
+  SketchMaximizeIcon,
+  SketchMinusIcon,
+  SketchPinIcon,
+  SketchRestoreIcon,
+} from "@/components/sketch/SketchIcons";
 import type { MediaItem, StageMode } from "@/core/types";
 
 interface TopBarProps {
   visible: boolean;
   stage: StageMode;
   media: MediaItem | null;
+  playlistIndex: number;
+  playlistCount: number;
   isMaximized: boolean;
+  isFullscreen: boolean;
   isPinned: boolean;
   onBack: () => void;
   onOpenFile: () => void;
+  onTogglePlaylist: () => void;
   onTogglePin: () => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
@@ -30,19 +34,26 @@ export function TopBar({
   visible,
   stage,
   media,
+  playlistIndex,
+  playlistCount,
   isMaximized,
+  isFullscreen,
   isPinned,
   onBack,
   onOpenFile,
+  onTogglePlaylist,
   onTogglePin,
   onMinimize,
   onToggleMaximize,
   onClose,
   onHoverChange,
 }: TopBarProps) {
+  const isExpanded = isMaximized || isFullscreen;
+  const isSketchSanctuary = stage === "sanctuary" || !media;
+
   return (
     <motion.header
-      className="topbar"
+      className={`topbar ${isSketchSanctuary ? "topbar-sketch" : ""}`}
       initial={false}
       animate={{
         opacity: visible ? 1 : 0,
@@ -52,35 +63,18 @@ export function TopBar({
       style={{ pointerEvents: visible ? "auto" : "none" }}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
-      onDoubleClick={(e) => {
-        if ((e.target as HTMLElement).closest("button")) return;
-        onToggleMaximize();
-      }}
-      data-tauri-drag-region
     >
-      {/* Left: Quiet Oublier wordmark or minimal media pill */}
+      {/* Left: Empty drag space on Sanctuary; hand-drawn media pill when playing */}
       <div className="topbar-left" data-tauri-drag-region>
         <AnimatePresence mode="wait">
-          {stage === "sanctuary" || !media ? (
-            <motion.div
-              key="brand"
-              className="brand-pill"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              data-tauri-drag-region
-            >
-              <span className="brand-dot" />
-              <span className="brand-name">Oublier</span>
-            </motion.div>
-          ) : (
+          {!isSketchSanctuary && media ? (
             <motion.div
               key={media.id}
               initial={{ opacity: 0, scale: 0.96, y: -6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: -6 }}
               transition={{ type: "spring", stiffness: 420, damping: 32 }}
+              onMouseDown={(e) => e.stopPropagation()}
             >
               <LiquidGlass
                 variant="subtle"
@@ -96,11 +90,21 @@ export function TopBar({
                   title="返回"
                   aria-label="返回"
                 >
-                  <ChevronLeft size={16} strokeWidth={1.8} />
+                  <SketchBackIcon size={16} />
                 </button>
                 <span className="media-title-text" title={media.title}>
                   {media.title}
                 </span>
+                {playlistCount > 1 && (
+                  <button
+                    type="button"
+                    className="topbar-index-pill tabular-nums"
+                    onClick={onTogglePlaylist}
+                    title="播放列表"
+                  >
+                    {playlistIndex + 1}/{playlistCount}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="lg-icon-btn topbar-small-btn"
@@ -108,69 +112,122 @@ export function TopBar({
                   title="打开文件"
                   aria-label="打开文件"
                 >
-                  <FolderOpen size={14} strokeWidth={1.7} />
+                  <SketchFolderIcon size={15} />
                 </button>
               </LiquidGlass>
             </motion.div>
-          )}
+          ) : null}
         </AnimatePresence>
       </div>
 
-      {/* Middle invisible drag handle */}
+      {/* Dedicated drag region strictly isolated from interactive controls */}
       <div className="topbar-drag-spacer" data-tauri-drag-region />
 
-      {/* Right: Sculpted Liquid Glass Window Controls */}
-      <LiquidGlass
-        variant="subtle"
-        refract="soft"
-        radius={9999}
-        className="window-controls-capsule"
-        contentClassName="window-controls-inner"
-      >
-        <button
-          type="button"
-          className="lg-icon-btn topbar-ctrl-btn"
-          data-active={isPinned ? "true" : "false"}
-          onClick={onTogglePin}
-          title={isPinned ? "取消置顶" : "窗口置顶"}
-          aria-label="置顶窗口"
+      {/* Right: Hand-drawn controls on Sanctuary & inside Liquid Glass capsule during playback */}
+      {isSketchSanctuary ? (
+        <div
+          className="sketch-window-controls"
+          onMouseDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
         >
-          <Pin size={13} strokeWidth={1.8} />
-        </button>
-        <span className="topbar-divider" />
-        <button
-          type="button"
-          className="lg-icon-btn topbar-ctrl-btn"
-          onClick={onMinimize}
-          title="最小化"
-          aria-label="最小化"
+          <button
+            type="button"
+            className="sketch-ctrl-btn sketch-ctrl-pin"
+            data-active={isPinned ? "true" : "false"}
+            onClick={onTogglePin}
+            title={isPinned ? "取消置顶" : "窗口置顶"}
+            aria-label="置顶窗口"
+          >
+            <SketchPinIcon size={18} />
+          </button>
+          <button
+            type="button"
+            className="sketch-ctrl-btn sketch-ctrl-min"
+            onClick={onMinimize}
+            title="最小化"
+            aria-label="最小化"
+          >
+            <SketchMinusIcon size={18} />
+          </button>
+          <button
+            type="button"
+            className="sketch-ctrl-btn sketch-ctrl-max"
+            onClick={onToggleMaximize}
+            title={isExpanded ? "还原窗口" : "最大化窗口"}
+            aria-label={isExpanded ? "还原窗口" : "最大化窗口"}
+          >
+            {isExpanded ? (
+              <SketchRestoreIcon size={18} />
+            ) : (
+              <SketchMaximizeIcon size={18} />
+            )}
+          </button>
+          <button
+            type="button"
+            className="sketch-ctrl-btn sketch-ctrl-close"
+            data-danger="true"
+            onClick={onClose}
+            title="关闭"
+            aria-label="关闭窗口"
+          >
+            <SketchCloseIcon size={18} />
+          </button>
+        </div>
+      ) : (
+        <LiquidGlass
+          variant="subtle"
+          refract="soft"
+          radius={9999}
+          className="window-controls-capsule"
+          contentClassName="window-controls-inner"
+          onMouseDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
         >
-          <Minus size={14} strokeWidth={1.8} />
-        </button>
-        <button
-          type="button"
-          className="lg-icon-btn topbar-ctrl-btn"
-          onClick={onToggleMaximize}
-          title={isMaximized ? "还原" : "最大化"}
-          aria-label="最大化"
-        >
-          {isMaximized ? (
-            <Minimize2 size={12.5} strokeWidth={1.8} />
-          ) : (
-            <Maximize2 size={12.5} strokeWidth={1.8} />
-          )}
-        </button>
-        <button
-          type="button"
-          className="lg-icon-btn topbar-ctrl-btn"
-          data-danger="true"
-          onClick={onClose}
-          title="关闭"
-          aria-label="关闭窗口"
-        >
-          <X size={14} strokeWidth={1.8} />
-        </button>
-      </LiquidGlass>
+          <button
+            type="button"
+            className="lg-icon-btn topbar-ctrl-btn"
+            data-active={isPinned ? "true" : "false"}
+            onClick={onTogglePin}
+            title={isPinned ? "取消置顶" : "窗口置顶"}
+            aria-label="置顶窗口"
+          >
+            <SketchPinIcon size={15.5} />
+          </button>
+          <span className="topbar-divider" />
+          <button
+            type="button"
+            className="lg-icon-btn topbar-ctrl-btn"
+            onClick={onMinimize}
+            title="最小化"
+            aria-label="最小化"
+          >
+            <SketchMinusIcon size={15.5} />
+          </button>
+          <button
+            type="button"
+            className="lg-icon-btn topbar-ctrl-btn"
+            onClick={onToggleMaximize}
+            title={isExpanded ? "还原窗口" : "最大化窗口"}
+            aria-label={isExpanded ? "还原窗口" : "最大化窗口"}
+          >
+            {isExpanded ? (
+              <SketchRestoreIcon size={15.5} />
+            ) : (
+              <SketchMaximizeIcon size={15.5} />
+            )}
+          </button>
+          <button
+            type="button"
+            className="lg-icon-btn topbar-ctrl-btn"
+            data-danger="true"
+            onClick={onClose}
+            title="返回主页"
+            aria-label="返回主页"
+          >
+            <SketchCloseIcon size={15.5} />
+          </button>
+        </LiquidGlass>
+      )}
     </motion.header>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { FolderOpen, Disc3 } from "lucide-react";
 import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchDiscIcon, SketchFolderIcon } from "@/components/sketch/SketchIcons";
 import type { MediaItem } from "@/core/types";
 
 interface SoundscapeStageProps {
@@ -198,7 +198,7 @@ export function SoundscapeStage({
               <div className="sonic-disc-grooves" />
               <div className="sonic-disc-sheen" />
               <div className="sonic-disc-core">
-                <Disc3 size={28} strokeWidth={1.4} />
+                <SketchDiscIcon size={30} />
               </div>
             </div>
           </LiquidGlass>
@@ -214,7 +214,7 @@ export function SoundscapeStage({
           <div className="sonic-error-wrap">
             <p className="sanctuary-error">{errorMessage}</p>
             <button type="button" className="primary-glass-btn" onClick={onOpenFile}>
-              <FolderOpen size={15} strokeWidth={1.8} />
+              <SketchFolderIcon size={16} />
               <span>选择其他音频</span>
             </button>
           </div>

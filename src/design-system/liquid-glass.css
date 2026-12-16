@@ -149,3 +149,48 @@
   background-color: rgba(255, 82, 82, 0.32);
   color: #ffffff;
 }
+
+/* Light Studio Glass adaptation on Pure White Sanctuary stage */
+.oublier-shell[data-theme="frost"] .lg-surface[data-variant="subtle"] {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(246, 248, 251, 0.82) 55%,
+    rgba(238, 241, 246, 0.84) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.75px #ffffff,
+    inset 0 -1px 0.75px rgba(15, 23, 38, 0.06),
+    inset 1px 0 0.5px rgba(255, 255, 255, 0.9),
+    0 6px 20px rgba(15, 23, 38, 0.07),
+    0 1px 3px rgba(15, 23, 38, 0.05);
+}
+
+.oublier-shell[data-theme="frost"] .lg-surface[data-variant="subtle"]::before {
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(15, 23, 38, 0.08) 45%,
+    rgba(15, 23, 38, 0.12) 100%
+  );
+}
+
+.oublier-shell[data-theme="frost"] .lg-icon-btn {
+  color: rgba(22, 27, 36, 0.68);
+}
+
+.oublier-shell[data-theme="frost"] .lg-icon-btn:hover {
+  background-color: rgba(15, 23, 38, 0.065);
+  color: rgba(14, 18, 26, 0.96);
+}
+
+.oublier-shell[data-theme="frost"] .lg-icon-btn[data-active="true"] {
+  background-color: rgba(15, 23, 38, 0.095);
+  color: rgba(14, 18, 26, 0.96);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.oublier-shell[data-theme="frost"] .lg-icon-btn[data-danger="true"]:hover {
+  background-color: rgba(226, 74, 74, 0.88);
+  color: #ffffff;
+}

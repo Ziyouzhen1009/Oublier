@@ -6,7 +6,10 @@ import { usePlayerController } from "@/core/usePlayerController";
 import { TopBar } from "@/components/hud/TopBar";
 import { ControlIsland } from "@/components/hud/ControlIsland";
 import { PlaylistDrawer } from "@/components/hud/PlaylistDrawer";
+import { VideoSettingsDrawer } from "@/components/hud/VideoSettingsDrawer";
+import { AudioSettingsDrawer } from "@/components/hud/AudioSettingsDrawer";
 import { ToastPill } from "@/components/hud/ToastPill";
+import { WindowResizeHandles } from "@/components/hud/WindowResizeHandles";
 import { SanctuaryStage } from "@/stages/SanctuaryStage";
 import { CinemaStage } from "@/stages/CinemaStage";
 import { SoundscapeStage } from "@/stages/SoundscapeStage";
@@ -40,27 +43,43 @@ export function App() {
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
     if (!player.media) return;
     const target = e.target as HTMLElement;
-    if (target.closest(".control-island") || target.closest(".playlist-drawer")) {
+    if (
+      target.closest(".control-island") ||
+      target.closest(".playlist-drawer") ||
+      target.closest(".video-settings-drawer") ||
+      target.closest(".audio-settings-drawer") ||
+      target.closest(".lyrics-scroll-viewport") ||
+      target.closest(".subtitle-popover")
+    ) {
+      return;
+    }
+    if (player.stage === "cinema" && player.prefs.wheelAction === "seek") {
+      const step = player.prefs.seekStep;
+      player.seekBy(e.deltaY < 0 ? step : -step);
       return;
     }
     const delta = e.deltaY < 0 ? 0.05 : -0.05;
     player.setVolume(player.volume + delta);
   };
 
-  const shellTheme =
-    player.stage === "sanctuary"
-      ? "frost"
-      : player.stage === "soundscape"
-        ? "soundscape"
-        : "cinema";
+  const isWidgetMode = player.stage === "sanctuary";
+  const isCompactFloating = player.isPip || player.isAudioMini;
 
-  const isWindowExpanded = player.isMaximized || player.isFullscreen;
+  const shellTheme = isWidgetMode
+    ? "widget"
+    : player.stage === "soundscape"
+      ? "soundscape"
+      : "cinema";
+
+  const isWindowExpanded = !isWidgetMode && (player.isMaximized || player.isFullscreen);
 
   return (
     <div
       className="oublier-shell"
       data-theme={shellTheme}
-      data-palette={player.sketchTheme}
+      data-mpv={player.useMpv ? "true" : "false"}
+      data-pip={player.isPip ? "true" : "false"}
+      data-audio-mini={player.isAudioMini ? "true" : "false"}
       data-expanded={isWindowExpanded ? "true" : "false"}
       onMouseMove={player.wakeHud}
       onDragOver={handleDragOver}
@@ -68,34 +87,39 @@ export function App() {
       onDrop={handleDrop}
       onWheel={handleWheel}
     >
-      {/* Precision Apple rounded chamfered glass bevel framing the window */}
-      <div className="window-chamfer-frame" aria-hidden="true" />
+      {/* Precision Apple rounded chamfered glass bevel framing the player window */}
+      {!isWidgetMode && <div className="window-chamfer-frame" aria-hidden="true" />}
+
+      {/* 8-direction invisible edge & corner resize handles for frameless Windows resizing */}
+      <WindowResizeHandles disabled={isWidgetMode || isWindowExpanded || player.isAudioMini} />
 
       {/* Global procedural optical refraction filter definitions */}
       <LiquidGlassDefs />
 
-      {/* Frameless Floating Top Bar */}
-      <TopBar
-        visible={player.stage !== "cinema" || player.hudVisible}
-        stage={player.stage}
-        media={player.media}
-        playlistIndex={player.activeIndex}
-        playlistCount={player.playlist.length}
-        isMaximized={player.isMaximized}
-        isFullscreen={player.isFullscreen}
-        isPinned={player.isPinned}
-        onBack={() => void player.returnToSanctuary()}
-        onOpenFile={() => void player.openFilePicker()}
-        onTogglePlaylist={player.togglePlaylistDrawer}
-        onTogglePin={() => void player.togglePin()}
-        onMinimize={player.handleMinimize}
-        onToggleMaximize={() => void player.handleToggleMaximize()}
-        onClose={player.handleClose}
-        onHoverChange={player.setHudHovered}
-      />
+      {/* Frameless Floating Top Bar (hidden in widget, PiP & AudioMini modes) */}
+      {!isWidgetMode && !isCompactFloating && (
+        <TopBar
+          visible={player.stage !== "cinema" || player.hudVisible}
+          stage={player.stage}
+          media={player.media}
+          playlistIndex={player.activeIndex}
+          playlistCount={player.playlist.length}
+          isMaximized={player.isMaximized}
+          isFullscreen={player.isFullscreen}
+          isPinned={player.isPinned}
+          onBack={() => void player.returnToSanctuary()}
+          onOpenFile={() => void player.openFilePicker()}
+          onTogglePlaylist={player.togglePlaylistDrawer}
+          onTogglePin={() => void player.togglePin()}
+          onMinimize={player.handleMinimize}
+          onToggleMaximize={() => void player.handleToggleMaximize()}
+          onClose={player.handleClose}
+          onHoverChange={player.setHudHovered}
+        />
+      )}
 
       {/* Fleeting Liquid Glass HUD feedback pill */}
-      <ToastPill toast={player.toast} />
+      {!isWidgetMode && !player.isAudioMini && <ToastPill toast={player.toast} />}
 
       {/* Three Adaptive Stages */}
       <main className="stage-viewport">
@@ -103,11 +127,10 @@ export function App() {
           {player.stage === "sanctuary" && (
             <SanctuaryStage
               key="sanctuary"
-              theme={player.sketchTheme}
-              onThemeChange={player.setSketchTheme}
               isDraggingFile={player.isDraggingFile}
               errorMessage={player.errorMessage}
               onOpenFile={(filter) => void player.openFilePicker(filter)}
+              onClose={player.handleClose}
             />
           )}
 
@@ -115,13 +138,29 @@ export function App() {
             <CinemaStage
               key={`cinema-${player.media.id}`}
               media={player.media}
-              theme={player.sketchTheme}
+              useMpv={player.useMpv}
+              isPip={player.isPip}
+              isPlaying={player.isPlaying}
+              streamSrc={player.resolvedSrc}
+              currentTime={player.currentTime}
+              subtitleCues={player.subtitleCues}
+              videoSettings={player.videoSettings}
               isLoading={player.isLoading}
               errorMessage={player.errorMessage}
+              canInstallCodec={player.canInstallCodec}
+              isInstallingCodec={player.isInstallingCodec}
               hudVisible={player.hudVisible}
               centerPulse={player.centerPulse}
               bindMediaElement={player.bindMediaElement}
               onTogglePlay={(withPulse) => {
+                if (player.videoSettingsOpen) {
+                  player.closeVideoSettingsDrawer();
+                  return;
+                }
+                if (player.subtitleMenuOpen) {
+                  player.closeSubtitleMenu();
+                  return;
+                }
                 if (player.playlistOpen) {
                   player.closePlaylistDrawer();
                   return;
@@ -129,7 +168,10 @@ export function App() {
                 player.togglePlay(withPulse);
               }}
               onToggleFullscreen={() => void player.toggleFullscreen()}
+              onTogglePip={() => void player.togglePip()}
+              onClose={player.handleClose}
               onOpenFile={() => void player.openFilePicker()}
+              onInstallCodec={() => void player.installCodecAndRetry()}
             />
           )}
 
@@ -137,52 +179,169 @@ export function App() {
             <SoundscapeStage
               key={`soundscape-${player.media.id}`}
               media={player.media}
+              useNativeAudio={player.useNativeAudio}
+              isAudioMini={player.isAudioMini}
+              nativeAudioState={player.nativeAudioState}
+              streamSrc={player.resolvedSrc}
+              currentTime={player.currentTime}
+              duration={player.duration}
               isPlaying={player.isPlaying}
+              hasMultiple={player.playlist.length > 1}
               errorMessage={player.errorMessage}
+              canInstallCodec={player.canInstallCodec}
+              isInstallingCodec={player.isInstallingCodec}
+              audioMeta={player.audioMeta}
+              lyricsVisible={player.lyricsVisible}
               bindMediaElement={player.bindMediaElement}
               onTogglePlay={() => {
+                if (player.audioSettingsOpen) {
+                  player.closeAudioSettingsDrawer();
+                  return;
+                }
                 if (player.playlistOpen) {
                   player.closePlaylistDrawer();
                   return;
                 }
                 player.togglePlay(false);
               }}
+              onPrevious={player.playPrevious}
+              onNext={() => player.playNext(true)}
+              onSeekTo={player.seekTo}
+              onToggleAudioMini={() => void player.toggleAudioMini()}
+              onClose={player.handleClose}
               onOpenFile={() => void player.openFilePicker()}
+              onInstallCodec={() => void player.installCodecAndRetry()}
             />
           )}
         </AnimatePresence>
       </main>
 
       {/* Floating Right-Edge Liquid Glass Playlist Drawer */}
-      <PlaylistDrawer
-        open={player.playlistOpen}
-        items={player.playlist}
-        activeIndex={player.activeIndex}
-        sourceLabel={player.playlistLabel}
-        isPlaying={player.isPlaying}
-        onSelect={player.selectPlaylistIndex}
-        onOpenFiles={() => void player.openFilePicker()}
-        onClose={player.closePlaylistDrawer}
-        onHoverChange={player.setHudHovered}
-      />
+      {!isCompactFloating && (
+        <PlaylistDrawer
+          open={player.playlistOpen}
+          items={player.playlist}
+          activeIndex={player.activeIndex}
+          sourceLabel={player.playlistLabel}
+          isPlaying={player.isPlaying}
+          onSelect={player.selectPlaylistIndex}
+          onOpenFiles={() => void player.openFilePicker()}
+          onClose={player.closePlaylistDrawer}
+          onHoverChange={player.setHudHovered}
+        />
+      )}
 
-      {/* Unified Floating Liquid Glass Control Island (shared by Cinema & Soundscape) */}
+      {/* IINA-Inspired Monochrome Quick Video Settings Drawer */}
+      {player.stage === "cinema" && !player.isPip && (
+        <VideoSettingsDrawer
+          open={player.videoSettingsOpen}
+          useMpv={player.useMpv}
+          mpvAvailable={player.mpvAvailable}
+          isInstallingMpv={player.isInstallingMpv}
+          videoSettings={player.videoSettings}
+          prefs={player.prefs}
+          volume={player.volume}
+          abLoopA={player.abLoopA}
+          abLoopB={player.abLoopB}
+          currentTime={player.currentTime}
+          videoMeta={player.videoMeta}
+          mpvAudioTracks={player.mpvAudioTracks}
+          activeAudioId={player.activeAudioId}
+          mpvSubtitleTracks={player.mpvSubtitleTracks}
+          activeMpvSubtitleId={player.activeMpvSubtitleId}
+          fallbackSubtitleTracks={player.subtitleTracks}
+          activeFallbackSubtitleId={player.activeSubtitleId}
+          isPip={player.isPip}
+          onClose={player.closeVideoSettingsDrawer}
+          onHoverChange={player.setHudHovered}
+          onAspectChange={player.setAspectMode}
+          onRotateBy={player.rotateVideoBy}
+          onToggleFlipH={player.toggleFlipH}
+          onToggleFlipV={player.toggleFlipV}
+          onEqChange={player.updateVideoEq}
+          onResetVideo={player.resetVideoAdjustments}
+          onHwdecChange={player.setHwdecMode}
+          onToggleDeinterlace={player.toggleDeinterlace}
+          onSelectAudioTrack={player.selectAudioTrack}
+          onVolumeChange={(v) => player.setVolume(v, true)}
+          onAudioDelayChange={player.setAudioDelay}
+          onSelectSubtitleTrack={player.selectSubtitleTrack}
+          onPickExternalSubtitle={() => void player.pickExternalSubtitle()}
+          onSubDelayChange={player.setSubtitleDelay}
+          onSubScaleChange={player.setSubtitleScale}
+          onSubPosChange={player.setSubtitlePos}
+          onSetAbPoint={player.setAbLoopPoint}
+          onClearAbLoop={player.clearAbLoop}
+          onFrameStep={player.stepFrame}
+          onTakeScreenshot={(withSubs) => void player.takeScreenshot(withSubs)}
+          onTogglePip={() => void player.togglePip()}
+          onUpdatePrefs={player.updatePrefs}
+          onInstallMpv={() => void player.installMpvAndSwitch()}
+        />
+      )}
+
+      {/* Monochrome Hi-Fi Audio Settings & 10-Band EQ Drawer */}
+      {player.stage === "soundscape" && !player.isAudioMini && (
+        <AudioSettingsDrawer
+          open={player.audioSettingsOpen}
+          useNativeAudio={player.useNativeAudio}
+          audioState={player.nativeAudioState}
+          dsp={player.audioDsp}
+          outputConfig={player.audioOutput}
+          devices={player.audioDevices}
+          sleepMode={player.sleepMode}
+          sleepRemainingSec={player.sleepRemainingSec}
+          isAudioMini={player.isAudioMini}
+          onClose={player.closeAudioSettingsDrawer}
+          onHoverChange={player.setHudHovered}
+          onUpdateDsp={player.updateAudioDspConfig}
+          onSetEqBand={player.setAudioEqBand}
+          onApplyPreset={player.applyAudioEqPreset}
+          onResetDsp={player.resetAudioDsp}
+          onRefreshDevices={player.refreshAudioDevices}
+          onSelectDevice={player.selectAudioOutputDevice}
+          onToggleExclusive={player.toggleWasapiExclusive}
+          onSetCrossfade={player.setAudioCrossfade}
+          onSetSleepTimer={player.setSleepTimer}
+          onToggleAudioMini={() => void player.toggleAudioMini()}
+        />
+      )}
+
+      {/* Unified Floating Liquid Glass Control Island */}
       <AnimatePresence>
-        {player.media && (
+        {player.media && !isCompactFloating && (
           <ControlIsland
             visible={player.stage !== "cinema" || player.hudVisible}
             stage={player.stage}
-            theme={player.sketchTheme}
+            useMpv={player.useMpv}
+            useNativeAudio={player.useNativeAudio}
+            thumbBaseUrl={player.thumbBaseUrl}
+            seekStep={player.prefs.seekStep}
             isPlaying={player.isPlaying}
             currentTime={player.currentTime}
             duration={player.duration}
             buffered={player.buffered}
+            abLoopA={player.abLoopA}
+            abLoopB={player.abLoopB}
             volume={player.volume}
             muted={player.muted}
             playbackRate={player.playbackRate}
             playMode={player.playMode}
             playlistCount={player.playlist.length}
             playlistOpen={player.playlistOpen}
+            videoSettingsOpen={player.videoSettingsOpen}
+            audioSettingsOpen={player.audioSettingsOpen}
+            audioEqActive={player.audioEqActive}
+            isPip={player.isPip}
+            isAudioMini={player.isAudioMini}
+            mpvSubtitleTracks={player.mpvSubtitleTracks}
+            activeMpvSubtitleId={player.activeMpvSubtitleId}
+            subtitleTracks={player.subtitleTracks}
+            activeSubtitleId={player.activeSubtitleId}
+            subtitleLoading={player.subtitleLoading}
+            subtitleMenuOpen={player.subtitleMenuOpen}
+            hasLyrics={Boolean(player.audioMeta && player.audioMeta.lyrics.length > 0)}
+            lyricsVisible={player.lyricsVisible}
             isFullscreen={player.isFullscreen}
             onTogglePlay={() => player.togglePlay(false)}
             onSeekTo={player.seekTo}
@@ -194,6 +353,14 @@ export function App() {
             onCycleRate={player.cyclePlaybackRate}
             onCyclePlayMode={player.cyclePlayMode}
             onTogglePlaylist={player.togglePlaylistDrawer}
+            onToggleVideoSettings={player.toggleVideoSettingsDrawer}
+            onToggleAudioSettings={player.toggleAudioSettingsDrawer}
+            onTogglePip={() => void player.togglePip()}
+            onToggleAudioMini={() => void player.toggleAudioMini()}
+            onToggleSubtitleMenu={player.toggleSubtitleMenu}
+            onSelectSubtitle={player.selectSubtitleTrack}
+            onPickExternalSubtitle={() => void player.pickExternalSubtitle()}
+            onToggleLyrics={() => void player.toggleLyricsOrPick()}
             onToggleFullscreen={() => void player.toggleFullscreen()}
             onHoverChange={player.setHudHovered}
           />

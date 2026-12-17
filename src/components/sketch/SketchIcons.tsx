@@ -1,17 +1,9 @@
 import { motion } from "motion/react";
-import type { SketchTheme } from "@/core/types";
 
 interface IconProps {
   size?: number;
   className?: string;
 }
-
-const CRAYON = {
-  red: "#ef5b5b",
-  yellow: "#f0b429",
-  blue: "#4a8fe7",
-  green: "#43b57d",
-} as const;
 
 /**
  * Hand-drawn three-stroke menu icon (≡) inspired directly by the user's sketch.
@@ -19,9 +11,8 @@ const CRAYON = {
 export function SketchMenuIcon({
   size = 20,
   expanded = false,
-  colorful = false,
   className = "",
-}: IconProps & { expanded?: boolean; colorful?: boolean }) {
+}: IconProps & { expanded?: boolean }) {
   return (
     <svg
       width={size}
@@ -33,7 +24,7 @@ export function SketchMenuIcon({
     >
       <motion.path
         d="M4.2 6.8C8.6 6.2 14.5 5.9 19.6 6.5"
-        stroke={colorful ? CRAYON.red : "currentColor"}
+        stroke="currentColor"
         strokeWidth="2.15"
         strokeLinecap="round"
         animate={{
@@ -44,7 +35,7 @@ export function SketchMenuIcon({
       />
       <motion.path
         d="M4.6 12.1C9.4 11.7 14.8 11.4 19.2 12.2"
-        stroke={colorful ? CRAYON.blue : "currentColor"}
+        stroke="currentColor"
         strokeWidth="2.15"
         strokeLinecap="round"
         animate={{
@@ -55,7 +46,7 @@ export function SketchMenuIcon({
       />
       <motion.path
         d="M4.3 17.6C8.9 17.1 14.3 16.7 19.4 17.3"
-        stroke={colorful ? CRAYON.green : "currentColor"}
+        stroke="currentColor"
         strokeWidth="2.15"
         strokeLinecap="round"
         animate={{
@@ -213,9 +204,8 @@ export function SketchFolderIcon({ size = 16, className = "" }: IconProps) {
  */
 export function SketchPlayMiniIcon({
   size = 24,
-  colorful = false,
   className = "",
-}: IconProps & { colorful?: boolean }) {
+}: IconProps) {
   return (
     <svg
       width={size}
@@ -226,34 +216,10 @@ export function SketchPlayMiniIcon({
       aria-hidden="true"
     >
       {/* Delicate diagonal hand-drawn hatching lines inside the play button */}
-      <path
-        d="M10.4 13.4 L13.8 9.4"
-        stroke={colorful ? CRAYON.red : "currentColor"}
-        strokeWidth="1.45"
-        strokeLinecap="round"
-        opacity="0.75"
-      />
-      <path
-        d="M10.2 18.4 L17.6 11.2"
-        stroke={colorful ? CRAYON.yellow : "currentColor"}
-        strokeWidth="1.45"
-        strokeLinecap="round"
-        opacity="0.82"
-      />
-      <path
-        d="M10.6 22.8 L21.2 13.6"
-        stroke={colorful ? CRAYON.blue : "currentColor"}
-        strokeWidth="1.45"
-        strokeLinecap="round"
-        opacity="0.82"
-      />
-      <path
-        d="M15.4 22.4 L23.6 16.2"
-        stroke={colorful ? CRAYON.green : "currentColor"}
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.78"
-      />
+      <path d="M10.4 13.4 L13.8 9.4" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" opacity="0.75" />
+      <path d="M10.2 18.4 L17.6 11.2" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" opacity="0.82" />
+      <path d="M10.6 22.8 L21.2 13.6" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" opacity="0.82" />
+      <path d="M15.4 22.4 L23.6 16.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.78" />
 
       {/* Primary loose fountain-pen contour */}
       <path
@@ -280,9 +246,8 @@ export function SketchPlayMiniIcon({
  */
 export function SketchPauseIcon({
   size = 22,
-  colorful = false,
   className = "",
-}: IconProps & { colorful?: boolean }) {
+}: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
       {/* Left hand-drawn bar */}
@@ -295,7 +260,7 @@ export function SketchPauseIcon({
       />
       <path
         d="M8.6 10.6 L10.9 8.6 M8.5 15.2 L11 13.1 M8.7 19.6 L11.1 17.6"
-        stroke={colorful ? CRAYON.blue : "currentColor"}
+        stroke="currentColor"
         strokeWidth="1.3"
         strokeLinecap="round"
         opacity="0.72"
@@ -310,7 +275,7 @@ export function SketchPauseIcon({
       />
       <path
         d="M17.2 10.4 L19.5 8.4 M17.1 15 L19.6 12.9 M17.3 19.4 L19.7 17.4"
-        stroke={colorful ? CRAYON.red : "currentColor"}
+        stroke="currentColor"
         strokeWidth="1.3"
         strokeLinecap="round"
         opacity="0.72"
@@ -617,42 +582,434 @@ export function SketchDiscIcon({ size = 28, className = "" }: IconProps) {
 }
 
 /**
- * Signature Centerpiece: Hand-drawn double-outlined Play Triangle with diagonal
- * pen hatching lines, faithfully honoring the user's notebook sketch.
- * Supports Default (slate ink), Pink (sakura rose), and Colorful (4-crayon hatching!).
+ * Subtitle & Lyrics hand-drawn icons, followed by the signature
+ * monochrome double-outlined Play Triangle with diagonal pen hatching.
  */
+export function SketchSubtitleIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M3.8 6.4 C3.6 9.8 3.7 13.8 4 17.4 C4.2 18.6 5.2 19.2 6.6 19.1 C10.4 18.9 14.2 19.1 17.8 18.9 C19.2 18.8 20.1 18 20.2 16.7 C20.4 13.3 20.3 9.7 20 6.3 C19.8 5.2 18.9 4.7 17.5 4.8 C13.6 5 9.8 4.8 6.1 5 C4.8 5.1 3.9 5.5 3.8 6.4 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M7.2 12.6 C9.1 12.4 10.6 12.5 12.1 12.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M14.7 12.5 C15.6 12.4 16.3 12.5 17 12.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7.3 15.6 C8.4 15.5 9.4 15.5 10.4 15.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12.7 15.5 C14.3 15.4 15.7 15.5 17.1 15.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchCheckIcon({ size = 14, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5.2 12.6 C7.1 14.5 8.8 16.3 10.3 17.9 C12.8 13.9 15.7 9.9 19.1 6.2"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchLyricsIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5.6 6.2 C9.2 5.9 13.4 6 17.2 6.3"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5.5 11.4 C8.8 11.2 11.8 11.3 14.6 11.5"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5.7 16.5 C8.1 16.4 10.2 16.4 12.1 16.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17.8 11.2 C17.7 13.8 17.8 15.9 17.7 18.1"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17.8 11.3 C19.1 11.7 20.1 12.4 20.5 13.4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15.4 18.3 C15.2 17.3 16.1 16.5 17.2 16.6 C18.1 16.7 18.5 17.6 18.1 18.4 C17.6 19.3 15.7 19.4 15.4 18.3 Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchSlidersIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M4.2 7.1 C8.8 6.9 14.8 7 19.8 7.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="9.2" cy="7.1" r="2.2" fill="rgba(16, 18, 24, 0.9)" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M4.2 12.2 C9.4 12 15.2 12.1 19.8 12.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="15.2" cy="12.1" r="2.2" fill="rgba(16, 18, 24, 0.9)" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M4.2 17.3 C9.2 17.1 14.8 17.2 19.8 17.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="11.1" cy="17.2" r="2.2" fill="rgba(16, 18, 24, 0.9)" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function SketchPipIcon({
+  size = 17,
+  active = false,
+  className = "",
+}: IconProps & { active?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M3.8 6.2 C3.6 9.8 3.7 14.2 4 17.6 C4.2 18.8 5.2 19.3 6.5 19.2 C10.4 19 14.2 19.2 17.9 19 C19.3 18.9 20.2 18.1 20.3 16.8 C20.5 13.2 20.4 9.5 20.1 6.1 C19.9 5 18.9 4.5 17.5 4.6 C13.6 4.8 9.7 4.6 6 4.8 C4.7 4.9 3.9 5.3 3.8 6.2 Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="11.6"
+        y="11.2"
+        width="6.2"
+        height="5"
+        rx="1.2"
+        fill={active ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+    </svg>
+  );
+}
+
+export function SketchCameraIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M4.2 8.8 C4 12.2 4.1 15.2 4.3 17.6 C4.5 18.8 5.4 19.3 6.8 19.2 C10.6 19 14.1 19.2 17.4 19 C18.8 18.9 19.7 18.2 19.8 16.9 C20 14.2 19.9 11.4 19.7 8.8 C19.5 7.7 18.7 7.2 17.4 7.3 L15.6 7.3 L14.4 5.2 C14 4.7 13.3 4.6 12 4.6 C10.7 4.6 10 4.7 9.6 5.2 L8.4 7.3 L6.5 7.3 C5.1 7.3 4.3 7.8 4.2 8.8 Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="13.2" r="3.1" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function SketchRotateIcon({
+  size = 16,
+  ccw = false,
+  className = "",
+}: IconProps & { ccw?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      style={ccw ? { transform: "scaleX(-1)" } : undefined}
+      aria-hidden="true"
+    >
+      <path
+        d="M17.8 7.6 C16.3 5.5 13.8 4.4 11 4.8 C7.3 5.3 4.7 8.6 5.1 12.4 C5.5 16.2 8.8 18.9 12.6 18.5 C15.2 18.2 17.3 16.6 18.3 14.4"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15.4 8.2 L18.5 8.1 L18.2 5"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchFlipIcon({
+  size = 16,
+  vertical = false,
+  className = "",
+}: IconProps & { vertical?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      style={vertical ? { transform: "rotate(90deg)" } : undefined}
+      aria-hidden="true"
+    >
+      <path d="M12 4.4 L12 19.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeDasharray="2.2 2.4" />
+      <path d="M9.4 7.6 L4.6 12.2 L9.4 16.4 Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+      <path d="M14.6 7.6 L19.4 12.2 L14.6 16.4 Z" fill="currentColor" fillOpacity="0.24" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function SketchFrameStepIcon({
+  size = 16,
+  forward = true,
+  className = "",
+}: IconProps & { forward?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      style={!forward ? { transform: "scaleX(-1)" } : undefined}
+      aria-hidden="true"
+    >
+      <path d="M6.4 6.5 L14.4 12 L6.4 17.5 Z" stroke="currentColor" strokeWidth="1.85" strokeLinejoin="round" />
+      <path d="M17.4 6.4 L17.4 17.6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function SketchResetIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M6.2 8.2 C7.8 5.8 10.6 4.6 13.6 5.1 C17.1 5.7 19.4 9.1 18.8 12.7 C18.2 16.3 14.8 18.7 11.2 18.1 C8.8 17.7 6.9 16.1 5.9 14"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5.6 5.2 L5.9 8.6 L9.2 8.3"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchFloatingTriangle({
+  isHovering = false,
+  isDragging = false,
+}: {
+  isHovering?: boolean;
+  isDragging?: boolean;
+}) {
+  const energized = isHovering || isDragging;
+
+  const hatchPaths = [
+    { d: "M47 41 L64 36", w: 1.9 },
+    { d: "M47 50 L76 41", w: 1.9 },
+    { d: "M53 58 L89 47", w: 1.85 },
+    { d: "M64 64 L103 53", w: 1.8 },
+    { d: "M79 69 L115 60", w: 1.75 },
+    { d: "M96 74 L126 67", w: 1.7 },
+  ];
+
+  const mainStroke = "#1c1e24";
+  const accentStroke = "#2f323b";
+
+  return (
+    <svg
+      width="116"
+      height="112"
+      viewBox="0 0 160 154"
+      fill="none"
+      className="floating-triangle-svg"
+      aria-hidden="true"
+    >
+      {/* Crisp hand-cut sketchbook paper interior strictly inside the triangle contour */}
+      <path
+        d="M41 26 C39.5 58 39.2 92 41.2 124.5 C41.6 129.8 44.8 131.8 49.6 129.2 C78.5 113.2 106.4 97.6 131.6 82.2 C136.5 79.1 136.6 74.2 131.3 71.2 C104.5 56.2 74.8 40.6 46.8 25.4 C42.4 23 40.8 24.1 41 26 Z"
+        fill="rgba(255, 255, 255, 0.96)"
+      />
+
+      {/* Expressive upper-corner diagonal hatching inspired by notebook sketch */}
+      <g
+        strokeLinecap="round"
+        style={{
+          opacity: energized ? 0.94 : 0.76,
+          transition: "opacity 0.24s ease",
+        }}
+      >
+        {hatchPaths.map((line, i) => (
+          <path
+            key={i}
+            d={line.d}
+            stroke={mainStroke}
+            strokeWidth={line.w}
+          />
+        ))}
+      </g>
+
+      {/* Primary loose fountain-pen contour */}
+      <path
+        d="M41 26 C39.5 58 39.2 92 41.2 124.5 C41.6 129.8 44.8 131.8 49.6 129.2 C78.5 113.2 106.4 97.6 131.6 82.2 C136.5 79.1 136.6 74.2 131.3 71.2 C104.5 56.2 74.8 40.6 46.8 25.4 C42.4 23 40.8 24.1 41 26 Z"
+        stroke={mainStroke}
+        strokeWidth="3.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Secondary over-sketched offset pen stroke */}
+      <path
+        d="M44.2 21.5 C42.8 55 41.6 90 40.2 121.2 C40 124.2 42.6 125 46.2 123.3 C77.6 108.4 107.8 92.6 135.2 77.6 C138.2 75.8 137.8 73.1 134 71 C105.8 56.5 74.4 38.2 45.6 22.6"
+        stroke={accentStroke}
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.84}
+      />
+
+      {/* Inner upper-edge sketchbook fold crease */}
+      <path
+        d="M43 32 C64 42 86 52 127 74.5"
+        stroke={mainStroke}
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        opacity={0.44}
+      />
+
+      {/* Playful hand-drawn sparkles popping on hover / file drag */}
+      <motion.g
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        initial={false}
+        animate={{
+          opacity: isDragging ? 1 : isHovering ? 0.95 : 0,
+          scale: isDragging ? 1.12 : isHovering ? 1.02 : 0.65,
+        }}
+        style={{ transformOrigin: "82px 76px" }}
+        transition={{ type: "spring", stiffness: 400, damping: 22 }}
+      >
+        <path d="M136 33 L140 43 M132 40 L143 36" stroke={mainStroke} />
+        <path d="M21 118 C18 122 16 125 14 129" stroke={mainStroke} />
+        <path d="M15 120 C19 122 22 124 25 126" stroke={mainStroke} />
+        <path d="M25 27 L17 22" stroke={mainStroke} />
+        <path d="M31 19 L27 11" stroke={mainStroke} />
+      </motion.g>
+    </svg>
+  );
+}
+
+export function SketchFloatingShadow() {
+  const stroke = "#1c1e24";
+
+  return (
+    <svg
+      width="106"
+      height="32"
+      viewBox="0 0 120 36"
+      fill="none"
+      className="floating-shadow-svg"
+      aria-hidden="true"
+    >
+      {/* Loose horizon/ground sketch strokes directly below the levitating triangle */}
+      <path
+        d="M24 8.5 C48 6.2 76 6.4 98 8.2"
+        stroke={stroke}
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        opacity="0.82"
+      />
+      <path
+        d="M16 14.5 C46 11.2 82 11.5 106 14.8"
+        stroke={stroke}
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        opacity="0.62"
+      />
+
+      {/* Hand-drawn oval shadow puddle with delicate white contrast wash */}
+      <path
+        d="M26 23.5 C42 17.5 82 17.2 98 22.8 C85 29.8 43 30.2 26 23.5 Z"
+        fill="rgba(255, 255, 255, 0.76)"
+        stroke={stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.88"
+      />
+
+      {/* Diagonal pen-hatched shadow lines inside the oval */}
+      <g strokeLinecap="round" opacity="0.78">
+        <path d="M35 26.2 L41 20.1" stroke={stroke} strokeWidth="1.5" />
+        <path d="M44 27.6 L51 19.2" stroke={stroke} strokeWidth="1.5" />
+        <path d="M54 28.1 L61 18.9" stroke={stroke} strokeWidth="1.5" />
+        <path d="M64 28.1 L71 19.1" stroke={stroke} strokeWidth="1.5" />
+        <path d="M74 27.4 L80 19.6" stroke={stroke} strokeWidth="1.5" />
+        <path d="M83 26.2 L88 20.8" stroke={stroke} strokeWidth="1.45" />
+      </g>
+    </svg>
+  );
+}
+
 export function SketchPlayTriangle({
-  theme,
   isNear,
   isHovering,
   isDragging,
 }: {
-  theme: SketchTheme;
   isNear: boolean;
   isHovering: boolean;
   isDragging: boolean;
 }) {
   const energized = isHovering || isDragging;
-  const isColorful = theme === "colorful";
-  const isPink = theme === "pink";
 
   const hatchPaths = [
-    { d: "M51 54 C54 49 57 44 60 40", w: 2.25, c: CRAYON.red },
-    { d: "M48 76 C56 64 64 53 71 45", w: 2.35, c: CRAYON.yellow },
-    { d: "M47 97 C58 80 70 64 81 51", w: 2.4, c: CRAYON.blue },
-    { d: "M47 118 C61 97 76 76 92 58", w: 2.45, c: CRAYON.green },
-    { d: "M49 135 C66 111 85 86 103 65", w: 2.4, c: CRAYON.red },
-    { d: "M62 136 C79 114 96 92 113 72", w: 2.35, c: CRAYON.yellow },
-    { d: "M78 131 C93 113 108 95 123 78", w: 2.3, c: CRAYON.blue },
-    { d: "M97 122 C109 109 120 96 132 84", w: 2.2, c: CRAYON.green },
-    { d: "M117 111 C124 103 132 95 139 88", w: 2.1, c: CRAYON.red },
+    { d: "M51 54 C54 49 57 44 60 40", w: 2.25 },
+    { d: "M48 76 C56 64 64 53 71 45", w: 2.35 },
+    { d: "M47 97 C58 80 70 64 81 51", w: 2.4 },
+    { d: "M47 118 C61 97 76 76 92 58", w: 2.45 },
+    { d: "M49 135 C66 111 85 86 103 65", w: 2.4 },
+    { d: "M62 136 C79 114 96 92 113 72", w: 2.35 },
+    { d: "M78 131 C93 113 108 95 123 78", w: 2.3 },
+    { d: "M97 122 C109 109 120 96 132 84", w: 2.2 },
+    { d: "M117 111 C124 103 132 95 139 88", w: 2.1 },
   ];
-
-  const fillColor = isPink
-    ? "rgba(255, 214, 230, 0.72)"
-    : isColorful
-      ? "rgba(255, 246, 218, 0.66)"
-      : "rgba(232, 238, 250, 0.72)";
 
   return (
     <svg
@@ -663,10 +1020,10 @@ export function SketchPlayTriangle({
       className="sketch-play-svg"
       aria-hidden="true"
     >
-      {/* Subtle warm paper/pastel wash blooming inside on hover */}
+      {/* Subtle monochrome wash blooming inside on hover */}
       <motion.path
         d="M44 33 L149 91 L43 148 Z"
-        fill={fillColor}
+        fill="rgba(235, 236, 240, 0.72)"
         initial={false}
         animate={{
           opacity: energized ? 0.94 : isNear ? 0.56 : 0.22,
@@ -674,29 +1031,19 @@ export function SketchPlayTriangle({
         transition={{ duration: 0.28 }}
       />
 
-      {/* Diagonal hand-drawn ink / crayon hatching strokes */}
+      {/* Diagonal hand-drawn ink hatching strokes */}
       <g
         strokeLinecap="round"
         className="sketch-hatch-group"
         style={{
-          opacity: isColorful
-            ? energized
-              ? 0.95
-              : isNear
-                ? 0.86
-                : 0.78
-            : energized
-              ? 0.88
-              : isNear
-                ? 0.74
-                : 0.6,
+          opacity: energized ? 0.88 : isNear ? 0.74 : 0.6,
         }}
       >
         {hatchPaths.map((line, i) => (
           <path
             key={i}
             d={line.d}
-            stroke={isColorful ? line.c : "currentColor"}
+            stroke="currentColor"
             strokeWidth={line.w}
           />
         ))}
@@ -714,11 +1061,11 @@ export function SketchPlayTriangle({
       {/* Secondary over-sketched slightly offset contour */}
       <path
         d="M45.8 25.5 C44.4 64.5 43.2 106.5 41.8 143.5 C41.6 146.8 44.5 147.4 48.4 145.6 C84.2 128.8 119.5 110.2 151.6 92.6 C155.2 90.6 154.5 87.4 150.2 85.2 C117.4 68.4 81.2 46.8 47.6 26.8"
-        stroke={isColorful ? CRAYON.blue : "currentColor"}
+        stroke="currentColor"
         strokeWidth="2.25"
         strokeLinecap="round"
         strokeLinejoin="round"
-        opacity={isColorful ? 0.65 : 0.82}
+        opacity={0.82}
       />
 
       {/* Playful hand-drawn sparkle accents popping around the triangle on proximity/hover */}
@@ -727,32 +1074,17 @@ export function SketchPlayTriangle({
         strokeLinecap="round"
         initial={false}
         animate={{
-          opacity: energized ? 0.96 : isNear ? 0.68 : isColorful ? 0.34 : 0,
-          scale: energized ? 1.07 : isNear ? 0.96 : isColorful ? 0.88 : 0.72,
+          opacity: energized ? 0.96 : isNear ? 0.68 : 0,
+          scale: energized ? 1.07 : isNear ? 0.96 : 0.72,
         }}
         style={{ transformOrigin: "90px 90px" }}
         transition={{ type: "spring", stiffness: 380, damping: 24 }}
       >
-        <path
-          d="M150 42 L154 52 M146 49 L157 45"
-          stroke={isColorful ? CRAYON.red : isPink ? "#e67399" : "currentColor"}
-        />
-        <path
-          d="M24 142 C21 146 19 149 17 153"
-          stroke={isColorful ? CRAYON.green : isPink ? "#e67399" : "currentColor"}
-        />
-        <path
-          d="M18 144 C22 146 25 148 28 150"
-          stroke={isColorful ? CRAYON.green : isPink ? "#e67399" : "currentColor"}
-        />
-        <path
-          d="M26 36 L19 31"
-          stroke={isColorful ? CRAYON.yellow : isPink ? "#f099b6" : "currentColor"}
-        />
-        <path
-          d="M31 27 L27 19"
-          stroke={isColorful ? CRAYON.blue : isPink ? "#f099b6" : "currentColor"}
-        />
+        <path d="M150 42 L154 52 M146 49 L157 45" stroke="currentColor" />
+        <path d="M24 142 C21 146 19 149 17 153" stroke="currentColor" />
+        <path d="M18 144 C22 146 25 148 28 150" stroke="currentColor" />
+        <path d="M26 36 L19 31" stroke="currentColor" />
+        <path d="M31 27 L27 19" stroke="currentColor" />
       </motion.g>
     </svg>
   );

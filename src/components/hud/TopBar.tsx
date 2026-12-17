@@ -1,4 +1,6 @@
+import type { MouseEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { isInteractiveDragTarget, startWindowDrag } from "@/bridge/windowBridge";
 import { LiquidGlass } from "@/design-system/LiquidGlass";
 import {
   SketchBackIcon,
@@ -51,6 +53,16 @@ export function TopBar({
   const isExpanded = isMaximized || isFullscreen;
   const isSketchSanctuary = stage === "sanctuary" || !media;
 
+  const handleTopBarMouseDown = (e: MouseEvent<HTMLElement>) => {
+    if (e.button !== 0 || isInteractiveDragTarget(e.target)) return;
+    e.preventDefault();
+    if (e.detail === 2) {
+      onToggleMaximize();
+    } else {
+      void startWindowDrag();
+    }
+  };
+
   return (
     <motion.header
       className={`topbar ${isSketchSanctuary ? "topbar-sketch" : ""}`}
@@ -61,15 +73,17 @@ export function TopBar({
       }}
       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       style={{ pointerEvents: visible ? "auto" : "none" }}
+      onMouseDown={handleTopBarMouseDown}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
     >
       {/* Left: Empty drag space on Sanctuary; hand-drawn media pill when playing */}
-      <div className="topbar-left" data-tauri-drag-region>
+      <div className="topbar-left">
         <AnimatePresence mode="wait">
           {!isSketchSanctuary && media ? (
             <motion.div
               key={media.id}
+              data-no-drag="true"
               initial={{ opacity: 0, scale: 0.96, y: -6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: -6 }}
@@ -120,13 +134,14 @@ export function TopBar({
         </AnimatePresence>
       </div>
 
-      {/* Dedicated drag region strictly isolated from interactive controls */}
-      <div className="topbar-drag-spacer" data-tauri-drag-region />
+      {/* Dedicated drag spacer strictly isolated from interactive controls */}
+      <div className="topbar-drag-spacer" />
 
       {/* Right: Hand-drawn controls on Sanctuary & inside Liquid Glass capsule during playback */}
       {isSketchSanctuary ? (
         <div
           className="sketch-window-controls"
+          data-no-drag="true"
           onMouseDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
@@ -221,8 +236,8 @@ export function TopBar({
             className="lg-icon-btn topbar-ctrl-btn"
             data-danger="true"
             onClick={onClose}
-            title="返回主页"
-            aria-label="返回主页"
+            title="收起为桌面浮窗"
+            aria-label="收起为桌面浮窗"
           >
             <SketchCloseIcon size={15.5} />
           </button>

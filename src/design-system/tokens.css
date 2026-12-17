@@ -5,13 +5,13 @@
   --font-sketch: "ZCOOL KuaiLe", "YouYuan", "Comic Sans MS", "PingFang SC", cursive, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
 
-  /* Hand-Drawn Sketch Palette */
-  --sketch-ink: #3b3d54;
-  --sketch-ink-soft: rgba(59, 61, 84, 0.66);
-  --sketch-line: rgba(59, 61, 84, 0.24);
-  --haze-ink-primary: #3b3d54;
-  --haze-ink-secondary: rgba(59, 61, 84, 0.6);
-  --haze-ink-whisper: rgba(59, 61, 84, 0.4);
+  /* Hand-Drawn Monochrome Sketch Palette (Pure Black & White) */
+  --sketch-ink: #1c1e24;
+  --sketch-ink-soft: rgba(28, 30, 36, 0.68);
+  --sketch-line: rgba(28, 30, 36, 0.22);
+  --haze-ink-primary: #1c1e24;
+  --haze-ink-secondary: rgba(28, 30, 36, 0.62);
+  --haze-ink-whisper: rgba(28, 30, 36, 0.42);
 
   /* Cinema Dark Palette */
   --bg-obsidian: #050608;

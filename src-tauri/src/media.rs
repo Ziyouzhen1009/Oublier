@@ -2,8 +2,14 @@ use serde::Serialize;
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
-pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "ogv", "avi"];
-pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "weba"];
+pub const VIDEO_EXTENSIONS: &[&str] = &[
+    "mp4", "m4v", "mov", "webm", "mkv", "avi", "flv", "ts", "m2ts", "mts", "wmv", "asf", "mpg",
+    "mpeg", "vob", "rmvb", "rm", "3gp", "3g2", "ogv", "f4v", "mxf", "divx",
+];
+pub const AUDIO_EXTENSIONS: &[&str] = &[
+    "mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "weba", "wma", "ape", "aiff", "aif", "ac3",
+    "dts", "mka", "wv",
+];
 pub const MAX_PLAYLIST_ITEMS: usize = 500;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -51,12 +57,17 @@ pub fn supported_extensions() -> SupportedExtensions {
 pub fn classify_media(path: &Path) -> Option<(MediaKind, &'static str, String)> {
     let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
     match ext.as_str() {
-        "mp4" | "m4v" => Some((MediaKind::Video, "video/mp4", ext)),
-        "mov" => Some((MediaKind::Video, "video/quicktime", ext)),
-        "webm" => Some((MediaKind::Video, "video/webm", ext)),
-        "mkv" => Some((MediaKind::Video, "video/x-matroska", ext)),
+        // Serve .mov as video/mp4 so Chromium/WebView2 accepts ISO-BMFF H.264/AAC natively
+        "mp4" | "m4v" | "mov" | "3gp" | "3g2" => Some((MediaKind::Video, "video/mp4", ext)),
+        "webm" | "mkv" => Some((MediaKind::Video, "video/webm", ext)),
         "ogv" => Some((MediaKind::Video, "video/ogg", ext)),
-        "avi" => Some((MediaKind::Video, "video/x-msvideo", ext)),
+        "avi" | "divx" => Some((MediaKind::Video, "video/x-msvideo", ext)),
+        "flv" | "f4v" => Some((MediaKind::Video, "video/x-flv", ext)),
+        "ts" | "m2ts" | "mts" => Some((MediaKind::Video, "video/mp2t", ext)),
+        "wmv" | "asf" => Some((MediaKind::Video, "video/x-ms-wmv", ext)),
+        "mpg" | "mpeg" | "vob" => Some((MediaKind::Video, "video/mpeg", ext)),
+        "rmvb" | "rm" => Some((MediaKind::Video, "application/vnd.rn-realmedia-vbr", ext)),
+        "mxf" => Some((MediaKind::Video, "application/mxf", ext)),
         "mp3" => Some((MediaKind::Audio, "audio/mpeg", ext)),
         "flac" => Some((MediaKind::Audio, "audio/flac", ext)),
         "wav" => Some((MediaKind::Audio, "audio/wav", ext)),
@@ -64,7 +75,13 @@ pub fn classify_media(path: &Path) -> Option<(MediaKind, &'static str, String)> 
         "aac" => Some((MediaKind::Audio, "audio/aac", ext)),
         "ogg" => Some((MediaKind::Audio, "audio/ogg", ext)),
         "opus" => Some((MediaKind::Audio, "audio/opus", ext)),
-        "weba" => Some((MediaKind::Audio, "audio/webm", ext)),
+        "weba" | "mka" => Some((MediaKind::Audio, "audio/webm", ext)),
+        "wma" => Some((MediaKind::Audio, "audio/x-ms-wma", ext)),
+        "ape" => Some((MediaKind::Audio, "audio/x-ape", ext)),
+        "aiff" | "aif" => Some((MediaKind::Audio, "audio/aiff", ext)),
+        "ac3" => Some((MediaKind::Audio, "audio/ac3", ext)),
+        "dts" => Some((MediaKind::Audio, "audio/vnd.dts", ext)),
+        "wv" => Some((MediaKind::Audio, "audio/wavpack", ext)),
         _ => None,
     }
 }

@@ -1,19 +1,67 @@
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::PathBuf;
+use std::process::Child;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::fs::File;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufReader, SeekFrom};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc;
+
+use crate::audio_meta::{
+    discover_external_lrc, extract_audio_cover, extract_embedded_audio_meta, load_external_lrc,
+    parse_lyrics_text, AudioMetadataPayload,
+};
+use crate::media::MediaKind;
+use crate::subtitles::{
+    build_embedded_track, discover_external_subtitles, extract_embedded_subtitle_cues,
+    load_external_subtitle_cues, SubtitleCue, SubtitleSource, SubtitleTrack,
+};
+use crate::transcoder::{
+    decide_playback_mode, find_ffmpeg_binary, probe_media, spawn_ffmpeg_stream, MediaProbeInfo,
+    PlaybackMode, PlaybackPlan,
+};
 
 const STREAM_CHUNK_SIZE: usize = 64 * 1024;
+const TRANSCODE_CHUNK_SIZE: usize = 32 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct RegisteredMedia {
     pub path: PathBuf,
     pub mime_type: String,
+    pub kind: MediaKind,
+    pub extension: String,
+}
+
+type ChildSlot = Arc<Mutex<Option<Child>>>;
+
+struct ActiveTranscode {
+    seq: u64,
+    child: ChildSlot,
+}
+
+fn kill_child_slot(slot: &ChildSlot) {
+    let maybe_child = slot.lock().ok().and_then(|mut guard| guard.take());
+    if let Some(mut child) = maybe_child {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+struct TranscodeGuard {
+    registry: MediaRegistry,
+    seq: u64,
+    child: ChildSlot,
+}
+
+impl Drop for TranscodeGuard {
+    fn drop(&mut self) {
+        kill_child_slot(&self.child);
+        self.registry.clear_transcode_if_matches(self.seq);
+    }
 }
 
 #[derive(Clone)]
@@ -21,8 +69,14 @@ pub struct MediaRegistry {
     port: u16,
     session_token: String,
     counter: Arc<AtomicU64>,
+    transcode_seq: Arc<AtomicU64>,
     entries: Arc<RwLock<HashMap<String, RegisteredMedia>>>,
     path_index: Arc<RwLock<HashMap<PathBuf, String>>>,
+    probe_cache: Arc<RwLock<HashMap<String, MediaProbeInfo>>>,
+    subtitle_cache: Arc<RwLock<HashMap<String, Vec<SubtitleCue>>>>,
+    cover_cache: Arc<RwLock<HashMap<String, Option<(Vec<u8>, &'static str)>>>>,
+    audio_meta_cache: Arc<RwLock<HashMap<String, AudioMetadataPayload>>>,
+    active_transcode: Arc<Mutex<Option<ActiveTranscode>>>,
 }
 
 impl MediaRegistry {
@@ -48,8 +102,14 @@ impl MediaRegistry {
             port,
             session_token,
             counter: Arc::new(AtomicU64::new(1)),
+            transcode_seq: Arc::new(AtomicU64::new(1)),
             entries: Arc::new(RwLock::new(HashMap::new())),
             path_index: Arc::new(RwLock::new(HashMap::new())),
+            probe_cache: Arc::new(RwLock::new(HashMap::new())),
+            subtitle_cache: Arc::new(RwLock::new(HashMap::new())),
+            cover_cache: Arc::new(RwLock::new(HashMap::new())),
+            audio_meta_cache: Arc::new(RwLock::new(HashMap::new())),
+            active_transcode: Arc::new(Mutex::new(None)),
         };
 
         let server_registry = registry.clone();
@@ -96,14 +156,16 @@ impl MediaRegistry {
         Ok(registry)
     }
 
-    pub fn register(&self, path: PathBuf, mime_type: String) -> Result<(String, String), String> {
+    pub fn register(
+        &self,
+        path: PathBuf,
+        mime_type: String,
+        kind: MediaKind,
+        extension: String,
+    ) -> Result<(String, String), String> {
         if let Ok(index_guard) = self.path_index.read() {
             if let Some(existing_id) = index_guard.get(&path) {
-                let url = format!(
-                    "http://127.0.0.1:{}/media/{}/{}",
-                    self.port, self.session_token, existing_id
-                );
-                return Ok((existing_id.clone(), url));
+                return Ok((existing_id.clone(), self.direct_url(existing_id)));
             }
         }
 
@@ -112,6 +174,8 @@ impl MediaRegistry {
         let entry = RegisteredMedia {
             path: path.clone(),
             mime_type,
+            kind,
+            extension,
         };
 
         {
@@ -125,11 +189,31 @@ impl MediaRegistry {
             index_guard.insert(path, id.clone());
         }
 
-        let url = format!(
+        Ok((id.clone(), self.direct_url(&id)))
+    }
+
+    fn direct_url(&self, id: &str) -> String {
+        format!(
             "http://127.0.0.1:{}/media/{}/{}",
             self.port, self.session_token, id
-        );
-        Ok((id, url))
+        )
+    }
+
+    fn cover_url(&self, id: &str) -> String {
+        format!(
+            "http://127.0.0.1:{}/cover/{}/{}",
+            self.port, self.session_token, id
+        )
+    }
+
+    fn transcode_base_url(&self, id: &str, mode: PlaybackMode) -> String {
+        format!(
+            "http://127.0.0.1:{}/transcode/{}/{}?mode={}",
+            self.port,
+            self.session_token,
+            id,
+            mode.as_query_str()
+        )
     }
 
     fn resolve(&self, token: &str, id: &str) -> Option<RegisteredMedia> {
@@ -139,6 +223,330 @@ impl MediaRegistry {
         let guard = self.entries.read().ok()?;
         guard.get(id).cloned()
     }
+
+    fn resolve_by_id(&self, id: &str) -> Option<RegisteredMedia> {
+        let guard = self.entries.read().ok()?;
+        guard.get(id).cloned()
+    }
+
+    pub fn clear_probe_cache(&self) {
+        if let Ok(mut guard) = self.probe_cache.write() {
+            guard.clear();
+        }
+        if let Ok(mut guard) = self.audio_meta_cache.write() {
+            guard.clear();
+        }
+        if let Ok(mut guard) = self.cover_cache.write() {
+            guard.clear();
+        }
+    }
+
+    pub fn stop_transcode(&self) {
+        let prev = self
+            .active_transcode
+            .lock()
+            .ok()
+            .and_then(|mut guard| guard.take());
+        if let Some(active) = prev {
+            kill_child_slot(&active.child);
+        }
+    }
+
+    fn register_active_transcode(&self, child: ChildSlot) -> u64 {
+        let seq = self.transcode_seq.fetch_add(1, Ordering::Relaxed);
+        let prev = self.active_transcode.lock().ok().and_then(|mut guard| {
+            guard.replace(ActiveTranscode {
+                seq,
+                child: child.clone(),
+            })
+        });
+        if let Some(old) = prev {
+            kill_child_slot(&old.child);
+        }
+        seq
+    }
+
+    fn clear_transcode_if_matches(&self, seq: u64) {
+        if let Ok(mut guard) = self.active_transcode.lock() {
+            if guard.as_ref().map_or(false, |active| active.seq == seq) {
+                guard.take();
+            }
+        }
+    }
+
+    pub fn prepare_playback(&self, id: &str) -> Result<PlaybackPlan, String> {
+        let entry = self
+            .resolve_by_id(id)
+            .ok_or_else(|| "找不到已注册的媒体文件".to_string())?;
+
+        let ffmpeg_bin = find_ffmpeg_binary();
+        let ffmpeg_available = ffmpeg_bin.is_some();
+
+        let probe = if let Some(bin) = ffmpeg_bin.as_deref() {
+            if let Ok(cache) = self.probe_cache.read() {
+                if let Some(cached) = cache.get(id) {
+                    cached.clone()
+                } else {
+                    drop(cache);
+                    let fresh = probe_media(bin, &entry.path);
+                    if let Ok(mut cache_w) = self.probe_cache.write() {
+                        cache_w.insert(id.to_string(), fresh.clone());
+                    }
+                    fresh
+                }
+            } else {
+                probe_media(bin, &entry.path)
+            }
+        } else {
+            MediaProbeInfo::default()
+        };
+
+        let mode = decide_playback_mode(entry.kind, &entry.extension, &probe, ffmpeg_available);
+        let universal_fallback_mode = match entry.kind {
+            MediaKind::Audio => PlaybackMode::AudioTranscode,
+            MediaKind::Video => PlaybackMode::Transcode,
+        };
+
+        let (stream_url, stream_base_url, fallback_base_url) = if mode == PlaybackMode::Direct {
+            let fallback = if ffmpeg_available {
+                Some(self.transcode_base_url(id, universal_fallback_mode))
+            } else {
+                None
+            };
+            (self.direct_url(id), None, fallback)
+        } else {
+            let base = self.transcode_base_url(id, mode);
+            let fallback = if matches!(mode, PlaybackMode::RemuxCopy | PlaybackMode::RemuxAudio) {
+                Some(self.transcode_base_url(id, PlaybackMode::Transcode))
+            } else {
+                None
+            };
+            (base.clone(), Some(base), fallback)
+        };
+
+        let mut subtitle_tracks: Vec<SubtitleTrack> = Vec::new();
+        let mut default_subtitle_id: Option<String> = None;
+
+        if entry.kind == MediaKind::Video {
+            let external_subs = discover_external_subtitles(&entry.path);
+            let embedded_subs: Vec<SubtitleTrack> = probe
+                .subtitles
+                .iter()
+                .map(build_embedded_track)
+                .collect();
+
+            subtitle_tracks.extend(external_subs);
+            subtitle_tracks.extend(embedded_subs);
+            default_subtitle_id = pick_default_subtitle_id(&subtitle_tracks);
+        }
+
+        Ok(PlaybackPlan {
+            mode,
+            is_streamed: mode.is_streamed(),
+            stream_url,
+            stream_base_url,
+            fallback_base_url,
+            duration_hint: probe.duration_secs,
+            ffmpeg_available,
+            video_codec: probe.video_codec,
+            audio_codec: probe.audio_codec,
+            subtitle_tracks,
+            default_subtitle_id,
+        })
+    }
+
+    pub fn load_subtitle_cues(
+        &self,
+        media_id: &str,
+        stream_index: Option<usize>,
+        file_path: Option<&str>,
+    ) -> Result<Vec<SubtitleCue>, String> {
+        if let Some(raw_path) = file_path {
+            let cache_key = format!("ext:{raw_path}");
+            if let Ok(cache) = self.subtitle_cache.read() {
+                if let Some(cached) = cache.get(&cache_key) {
+                    return Ok(cached.clone());
+                }
+            }
+            let cues = load_external_subtitle_cues(std::path::Path::new(raw_path))?;
+            if let Ok(mut cache_w) = self.subtitle_cache.write() {
+                cache_w.insert(cache_key, cues.clone());
+            }
+            return Ok(cues);
+        }
+
+        let Some(sub_idx) = stream_index else {
+            return Err("未指定有效的字幕轨道".to_string());
+        };
+
+        let cache_key = format!("emb:{media_id}:{sub_idx}");
+        if let Ok(cache) = self.subtitle_cache.read() {
+            if let Some(cached) = cache.get(&cache_key) {
+                return Ok(cached.clone());
+            }
+        }
+
+        let entry = self
+            .resolve_by_id(media_id)
+            .ok_or_else(|| "找不到对应的媒体文件".to_string())?;
+        let ffmpeg_bin = find_ffmpeg_binary()
+            .ok_or_else(|| "提取内封字幕需要 FFmpeg 解码组件".to_string())?;
+
+        let cues = extract_embedded_subtitle_cues(&ffmpeg_bin, &entry.path, sub_idx)?;
+        if let Ok(mut cache_w) = self.subtitle_cache.write() {
+            cache_w.insert(cache_key, cues.clone());
+        }
+        Ok(cues)
+    }
+
+    pub fn bitmap_subtitle_stream_base(&self, id: &str, sub_stream_index: usize) -> Result<String, String> {
+        if self.resolve_by_id(id).is_none() {
+            return Err("找不到对应的媒体文件".to_string());
+        }
+        Ok(format!(
+            "{}&burn_sub={sub_stream_index}",
+            self.transcode_base_url(id, PlaybackMode::Transcode)
+        ))
+    }
+
+    pub fn get_audio_metadata(&self, id: &str) -> Result<AudioMetadataPayload, String> {
+        if let Ok(cache) = self.audio_meta_cache.read() {
+            if let Some(cached) = cache.get(id) {
+                return Ok(cached.clone());
+            }
+        }
+
+        let entry = self
+            .resolve_by_id(id)
+            .ok_or_else(|| "找不到对应的音频文件".to_string())?;
+
+        let ffmpeg_bin = find_ffmpeg_binary();
+
+        // 1. Extract artist / album / embedded lyrics via FFmpeg metadata
+        let extracted = ffmpeg_bin
+            .as_deref()
+            .map(|bin| extract_embedded_audio_meta(bin, &entry.path))
+            .unwrap_or_default();
+
+        // 2. Discover external matching .lrc first, else fall back to embedded lyrics
+        let (lyrics, lyrics_synced, lyrics_source) =
+            if let Some(lrc_path) = discover_external_lrc(&entry.path) {
+                match load_external_lrc(&lrc_path) {
+                    Ok((lines, synced)) => (lines, synced, Some("lrc".to_string())),
+                    Err(_) => {
+                        if let Some(raw_emb) = extracted.embedded_lyrics.as_deref() {
+                            let (lines, synced) = parse_lyrics_text(raw_emb);
+                            let src = if lines.is_empty() {
+                                None
+                            } else {
+                                Some("embedded".to_string())
+                            };
+                            (lines, synced, src)
+                        } else {
+                            (Vec::new(), false, None)
+                        }
+                    }
+                }
+            } else if let Some(raw_emb) = extracted.embedded_lyrics.as_deref() {
+                let (lines, synced) = parse_lyrics_text(raw_emb);
+                let src = if lines.is_empty() {
+                    None
+                } else {
+                    Some("embedded".to_string())
+                };
+                (lines, synced, src)
+            } else {
+                (Vec::new(), false, None)
+            };
+
+        // 3. Extract & cache album cover art
+        let cover_opt = extract_audio_cover(ffmpeg_bin.as_deref(), &entry.path);
+        let has_cover = cover_opt.is_some();
+        if let Ok(mut cover_w) = self.cover_cache.write() {
+            cover_w.insert(id.to_string(), cover_opt);
+        }
+
+        let payload = AudioMetadataPayload {
+            artist: extracted.artist,
+            album: extracted.album,
+            cover_url: if has_cover {
+                Some(self.cover_url(id))
+            } else {
+                None
+            },
+            lyrics,
+            lyrics_synced,
+            lyrics_source,
+        };
+
+        if let Ok(mut cache_w) = self.audio_meta_cache.write() {
+            cache_w.insert(id.to_string(), payload.clone());
+        }
+
+        Ok(payload)
+    }
+
+    fn resolve_cover(&self, token: &str, id: &str) -> Option<(Vec<u8>, &'static str)> {
+        if token != self.session_token {
+            return None;
+        }
+        let guard = self.cover_cache.read().ok()?;
+        guard.get(id).and_then(|opt| opt.clone())
+    }
+}
+
+fn is_chinese_hint(track: &SubtitleTrack) -> bool {
+    let haystack = format!(
+        "{} {}",
+        track.label.to_ascii_lowercase(),
+        track.language.as_deref().unwrap_or("").to_ascii_lowercase()
+    );
+    haystack.contains("简")
+        || haystack.contains("繁")
+        || haystack.contains("中")
+        || haystack.contains("chi")
+        || haystack.contains("zho")
+        || haystack.contains("chs")
+        || haystack.contains("cht")
+        || haystack.contains("zh")
+        || haystack.contains("hans")
+        || haystack.contains("hant")
+}
+
+fn pick_default_subtitle_id(tracks: &[SubtitleTrack]) -> Option<String> {
+    // 1. Prefer Chinese external text subtitle
+    if let Some(t) = tracks
+        .iter()
+        .find(|t| t.source == SubtitleSource::External && t.is_text && is_chinese_hint(t))
+    {
+        return Some(t.id.clone());
+    }
+    // 2. Any matched external text subtitle
+    if let Some(t) = tracks
+        .iter()
+        .find(|t| t.source == SubtitleSource::External && t.is_text)
+    {
+        return Some(t.id.clone());
+    }
+    // 3. Embedded text subtitle marked default
+    if let Some(t) = tracks
+        .iter()
+        .find(|t| t.source == SubtitleSource::Embedded && t.is_text && t.is_default)
+    {
+        return Some(t.id.clone());
+    }
+    // 4. Chinese embedded text subtitle
+    if let Some(t) = tracks
+        .iter()
+        .find(|t| t.source == SubtitleSource::Embedded && t.is_text && is_chinese_hint(t))
+    {
+        return Some(t.id.clone());
+    }
+    // 5. First available embedded text subtitle
+    tracks
+        .iter()
+        .find(|t| t.source == SubtitleSource::Embedded && t.is_text)
+        .map(|t| t.id.clone())
 }
 
 async fn handle_connection(
@@ -154,7 +562,10 @@ async fn handle_connection(
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or("").to_string();
     let raw_target = parts.next().unwrap_or("").to_string();
-    let target_path = raw_target.split('?').next().unwrap_or("");
+    let (target_path, query_string) = match raw_target.split_once('?') {
+        Some((p, q)) => (p, q),
+        None => (raw_target.as_str(), ""),
+    };
 
     let mut range_header: Option<String> = None;
     loop {
@@ -189,20 +600,71 @@ Connection: close\r\n\r\n";
     }
 
     let segments: Vec<&str> = target_path.trim_start_matches('/').split('/').collect();
-    if segments.len() != 3 || segments[0] != "media" {
+    if segments.len() != 3 {
         send_status(&mut stream, "404 Not Found").await?;
         return Ok(());
     }
 
-    let Some(entry) = registry.resolve(segments[1], segments[2]) else {
-        send_status(&mut stream, "404 Not Found").await?;
-        return Ok(());
-    };
+    match segments[0] {
+        "media" => {
+            let Some(entry) = registry.resolve(segments[1], segments[2]) else {
+                send_status(&mut stream, "404 Not Found").await?;
+                return Ok(());
+            };
+            serve_direct_file(&mut stream, &entry, range_header, is_head).await
+        }
+        "transcode" => {
+            let Some(entry) = registry.resolve(segments[1], segments[2]) else {
+                send_status(&mut stream, "404 Not Found").await?;
+                return Ok(());
+            };
+            serve_transcoded_stream(&mut stream, &registry, &entry, query_string, is_head).await
+        }
+        "cover" => {
+            let Some((bytes, mime)) = registry.resolve_cover(segments[1], segments[2]) else {
+                send_status(&mut stream, "404 Not Found").await?;
+                return Ok(());
+            };
+            let headers = format!(
+                "HTTP/1.1 200 OK\r\n\
+Content-Type: {mime}\r\n\
+Content-Length: {}\r\n\
+Access-Control-Allow-Origin: *\r\n\
+Cache-Control: max-age=3600\r\n\
+Connection: close\r\n\r\n",
+                bytes.len()
+            );
+            stream.write_all(headers.as_bytes()).await?;
+            if !is_head {
+                stream.write_all(&bytes).await?;
+            }
+            stream.flush().await?;
+            Ok(())
+        }
+        "thumb" => {
+            let Some(entry) = registry.resolve(segments[1], segments[2]) else {
+                send_status(&mut stream, "404 Not Found").await?;
+                return Ok(());
+            };
+            serve_video_thumbnail(&mut stream, &entry, query_string, is_head).await
+        }
+        _ => {
+            send_status(&mut stream, "404 Not Found").await?;
+            Ok(())
+        }
+    }
+}
 
+async fn serve_direct_file(
+    stream: &mut TcpStream,
+    entry: &RegisteredMedia,
+    range_header: Option<String>,
+    is_head: bool,
+) -> std::io::Result<()> {
     let mut file = match File::open(&entry.path).await {
         Ok(f) => f,
         Err(_) => {
-            send_status(&mut stream, "404 Not Found").await?;
+            send_status(stream, "404 Not Found").await?;
             return Ok(());
         }
     };
@@ -277,6 +739,227 @@ Cache-Control: no-store\r\n",
         remaining -= read_n as u64;
     }
 
+    stream.flush().await?;
+    Ok(())
+}
+
+async fn serve_transcoded_stream(
+    stream: &mut TcpStream,
+    registry: &MediaRegistry,
+    entry: &RegisteredMedia,
+    query_string: &str,
+    is_head: bool,
+) -> std::io::Result<()> {
+    let Some(ffmpeg_bin) = find_ffmpeg_binary() else {
+        send_status(stream, "503 Service Unavailable").await?;
+        return Ok(());
+    };
+
+    let mut mode = match entry.kind {
+        MediaKind::Audio => PlaybackMode::AudioTranscode,
+        MediaKind::Video => PlaybackMode::Transcode,
+    };
+    let mut start_secs: f64 = 0.0;
+    let mut burn_sub_index: Option<usize> = None;
+
+    for pair in query_string.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            match k {
+                "mode" => {
+                    if let Some(parsed) = PlaybackMode::from_query_str(v) {
+                        mode = parsed;
+                    }
+                }
+                "t" => {
+                    if let Ok(secs) = v.parse::<f64>() {
+                        if secs.is_finite() && secs >= 0.0 {
+                            start_secs = secs;
+                        }
+                    }
+                }
+                "burn_sub" => {
+                    if let Ok(idx) = v.parse::<usize>() {
+                        burn_sub_index = Some(idx);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let content_type = if mode == PlaybackMode::AudioTranscode || entry.kind == MediaKind::Audio {
+        "audio/mp4"
+    } else {
+        "video/mp4"
+    };
+
+    if is_head {
+        let headers = format!(
+            "HTTP/1.1 200 OK\r\n\
+Content-Type: {content_type}\r\n\
+Accept-Ranges: none\r\n\
+Access-Control-Allow-Origin: *\r\n\
+Cache-Control: no-store\r\n\
+Connection: close\r\n\r\n"
+        );
+        stream.write_all(headers.as_bytes()).await?;
+        return Ok(());
+    }
+
+    let mut child = match spawn_ffmpeg_stream(&ffmpeg_bin, &entry.path, mode, start_secs, burn_sub_index) {
+        Ok(c) => c,
+        Err(_) => {
+            send_status(stream, "500 Internal Server Error").await?;
+            return Ok(());
+        }
+    };
+
+    let Some(mut stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        send_status(stream, "500 Internal Server Error").await?;
+        return Ok(());
+    };
+
+    let child_slot: ChildSlot = Arc::new(Mutex::new(Some(child)));
+    let seq = registry.register_active_transcode(child_slot.clone());
+    let _guard = TranscodeGuard {
+        registry: registry.clone(),
+        seq,
+        child: child_slot.clone(),
+    };
+
+    // Bounded channel provides automatic backpressure: when the user pauses playback,
+    // FFmpeg naturally blocks on stdout and idles at ~0% CPU until resumed.
+    let (tx, mut rx) = mpsc::channel::<Vec<u8>>(16);
+    std::thread::Builder::new()
+        .name(format!("oublier-ffmpeg-pipe-{seq}"))
+        .spawn(move || {
+            let mut buf = vec![0u8; TRANSCODE_CHUNK_SIZE];
+            loop {
+                match stdout.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        if tx.blocking_send(buf[..n].to_vec()).is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+        })
+        .ok();
+
+    let headers = format!(
+        "HTTP/1.1 200 OK\r\n\
+Content-Type: {content_type}\r\n\
+Transfer-Encoding: chunked\r\n\
+Accept-Ranges: none\r\n\
+Access-Control-Allow-Origin: *\r\n\
+Cache-Control: no-store\r\n\
+Connection: close\r\n\r\n"
+    );
+    stream.write_all(headers.as_bytes()).await?;
+
+    while let Some(chunk) = rx.recv().await {
+        let size_line = format!("{:x}\r\n", chunk.len());
+        if stream.write_all(size_line.as_bytes()).await.is_err() {
+            return Ok(());
+        }
+        if stream.write_all(&chunk).await.is_err() {
+            return Ok(());
+        }
+        if stream.write_all(b"\r\n").await.is_err() {
+            return Ok(());
+        }
+    }
+
+    let _ = stream.write_all(b"0\r\n\r\n").await;
+    let _ = stream.flush().await;
+    Ok(())
+}
+
+async fn serve_video_thumbnail(
+    stream: &mut TcpStream,
+    entry: &RegisteredMedia,
+    query_string: &str,
+    is_head: bool,
+) -> std::io::Result<()> {
+    let mut target_sec: f64 = 0.0;
+    for pair in query_string.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "t" {
+                if let Ok(parsed) = v.parse::<f64>() {
+                    if parsed.is_finite() && parsed >= 0.0 {
+                        target_sec = parsed;
+                    }
+                }
+            }
+        }
+    }
+
+    let Some(ffmpeg) = find_ffmpeg_binary() else {
+        send_status(stream, "404 Not Found").await?;
+        return Ok(());
+    };
+
+    let path = entry.path.clone();
+    let jpeg_bytes = tokio::task::spawn_blocking(move || {
+        #[cfg(target_os = "windows")]
+        use std::os::windows::process::CommandExt;
+
+        let mut cmd = std::process::Command::new(&ffmpeg);
+        cmd.args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-ss",
+            &format!("{target_sec:.2}"),
+            "-i",
+            &path.to_string_lossy(),
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=224:-2:flags=fast_bilinear",
+            "-q:v",
+            "6",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "mjpeg",
+            "pipe:1",
+        ]);
+        #[cfg(target_os = "windows")]
+        cmd.creation_flags(0x0800_0000);
+
+        let output = cmd.output().ok()?;
+        if !output.status.success() || output.stdout.is_empty() {
+            return None;
+        }
+        Some(output.stdout)
+    })
+    .await
+    .ok()
+    .flatten();
+
+    let Some(bytes) = jpeg_bytes else {
+        send_status(stream, "404 Not Found").await?;
+        return Ok(());
+    };
+
+    let headers = format!(
+        "HTTP/1.1 200 OK\r\n\
+Content-Type: image/jpeg\r\n\
+Content-Length: {}\r\n\
+Access-Control-Allow-Origin: *\r\n\
+Cache-Control: public, max-age=3600\r\n\
+Connection: close\r\n\r\n",
+        bytes.len()
+    );
+    stream.write_all(headers.as_bytes()).await?;
+    if !is_head {
+        stream.write_all(&bytes).await?;
+    }
     stream.flush().await?;
     Ok(())
 }

@@ -3,14 +3,35 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   AUDIO_EXTS,
+  LYRIC_EXTS,
+  SUBTITLE_EXTS,
   VIDEO_EXTS,
+  type AudioMetadataPayload,
+  type ExternalLyricsPayload,
   type MediaItem,
   type MediaKind,
+  type PlaybackPlan,
   type PlaylistPayload,
+  type SubtitleCue,
+  type SubtitleTrack,
 } from "@/core/types";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function isSubtitleFilePath(filePath: string): boolean {
+  const dotIdx = filePath.lastIndexOf(".");
+  if (dotIdx < 0) return false;
+  const ext = filePath.slice(dotIdx + 1).toLowerCase();
+  return SUBTITLE_EXTS.has(ext);
+}
+
+export function isLyricsFilePath(filePath: string): boolean {
+  const dotIdx = filePath.lastIndexOf(".");
+  if (dotIdx < 0) return false;
+  const ext = filePath.slice(dotIdx + 1).toLowerCase();
+  return LYRIC_EXTS.has(ext);
 }
 
 export async function openLocalMediaPaths(paths: string[]): Promise<PlaylistPayload> {
@@ -18,6 +39,110 @@ export async function openLocalMediaPaths(paths: string[]): Promise<PlaylistPayl
     throw new Error("当前不在桌面运行环境中");
   }
   return invoke<PlaylistPayload>("open_media_paths", { paths });
+}
+
+export async function prepareMediaPlayback(id: string): Promise<PlaybackPlan> {
+  return invoke<PlaybackPlan>("prepare_media_playback", { id });
+}
+
+export async function stopActiveTranscode(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("stop_active_transcode").catch(() => {});
+}
+
+export async function installCodecEngine(): Promise<string> {
+  if (!isTauriRuntime()) {
+    throw new Error("仅桌面端支持自动安装解码组件");
+  }
+  return invoke<string>("install_codec_engine");
+}
+
+export async function loadSubtitleCues(
+  mediaId: string,
+  track: SubtitleTrack
+): Promise<SubtitleCue[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<SubtitleCue[]>("load_subtitle_cues", {
+    mediaId,
+    streamIndex: track.streamIndex,
+    filePath: track.filePath,
+  });
+}
+
+export async function inspectExternalSubtitle(path: string): Promise<SubtitleTrack> {
+  if (!isTauriRuntime()) {
+    throw new Error("仅桌面端支持加载本地字幕文件");
+  }
+  return invoke<SubtitleTrack>("inspect_external_subtitle", { path });
+}
+
+export async function getBitmapSubtitleStreamBase(
+  mediaId: string,
+  streamIndex: number
+): Promise<string> {
+  return invoke<string>("get_bitmap_subtitle_stream_base", {
+    mediaId,
+    streamIndex,
+  });
+}
+
+export async function openSubtitleFileDialog(): Promise<SubtitleTrack | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    title: "加载外挂字幕",
+    filters: [
+      {
+        name: "字幕文件",
+        extensions: [...SUBTITLE_EXTS],
+      },
+    ],
+  });
+  if (!selected || Array.isArray(selected)) {
+    return null;
+  }
+  return inspectExternalSubtitle(selected);
+}
+
+export async function getAudioMetadata(mediaId: string): Promise<AudioMetadataPayload> {
+  if (!isTauriRuntime()) {
+    return {
+      artist: null,
+      album: null,
+      coverUrl: null,
+      lyrics: [],
+      lyricsSynced: false,
+      lyricsSource: null,
+    };
+  }
+  return invoke<AudioMetadataPayload>("get_audio_metadata", { mediaId });
+}
+
+export async function loadExternalLyrics(path: string): Promise<ExternalLyricsPayload> {
+  if (!isTauriRuntime()) {
+    throw new Error("仅桌面端支持加载本地歌词文件");
+  }
+  return invoke<ExternalLyricsPayload>("load_external_lyrics", { path });
+}
+
+export async function openLyricsFileDialog(): Promise<ExternalLyricsPayload | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    title: "加载外挂歌词",
+    filters: [
+      {
+        name: "歌词文件",
+        extensions: [...LYRIC_EXTS],
+      },
+    ],
+  });
+  if (!selected || Array.isArray(selected)) {
+    return null;
+  }
+  return loadExternalLyrics(selected);
 }
 
 export type MediaPickerFilter = "all" | "video" | "audio";
@@ -126,10 +251,10 @@ function openBrowserFilesFallback(
     input.multiple = true;
     input.accept =
       filter === "video"
-        ? "video/*,.mkv,.mov,.webm,.m4v,.avi"
+        ? "video/*,.mkv,.mov,.webm,.m4v,.avi,.flv,.ts,.m2ts,.wmv,.rmvb,.mpg,.mpeg,.vob,.3gp,.mxf"
         : filter === "audio"
-          ? "audio/*,.flac,.m4a,.opus,.wav,.ogg"
-          : "video/*,audio/*,.mkv,.flac,.m4a,.opus,.mov,.webm";
+          ? "audio/*,.flac,.m4a,.opus,.wav,.ogg,.wma,.ape,.aiff,.ac3,.dts,.mka,.wv"
+          : "video/*,audio/*,.mkv,.mov,.webm,.avi,.flv,.ts,.m2ts,.wmv,.rmvb,.flac,.m4a,.opus,.wma,.ape,.ac3,.dts";
     input.onchange = () => {
       if (!input.files || input.files.length === 0) {
         resolve(null);

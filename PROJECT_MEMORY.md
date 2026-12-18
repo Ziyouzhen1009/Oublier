@@ -68,7 +68,9 @@
 - **React 父子 `useEffect` 竞态导致圆盘闪黑**：勿在父组件单独维护 `sketchStatus` 并在 `useEffect` 重置，改为由 `SketchCoverCanvas` 同步读取内存 `SKETCH_DATA_CACHE` 并自带 `fallback` 与 stale-while-revalidate。
 - **最小化切歌误弹窗口**：`usePlayerController.ts` 中启动级 `useEffect`（调用 `showAndFocusWindow()` 并订阅原生拖放/窗口尺寸）严禁依赖会随 `media` 变化的 `openLocalPaths`，必须通过 `openLocalPathsRef` 保持 `[]` 仅挂载执行一次；同时 `window_shell.rs::apply_player_mode` 在已处于 `ShellMode::Player`（非首次初始化）时禁止重设位置/抢焦点。
 - **WASAPI 独占事件驱动模式 `GetCurrentPadding()` 恒为 0**：Windows `EventsExclusive` 双缓冲模式下 `get_available_space_in_frames()` 始终返回完整 `buffer_frames` 而不归零，不能依赖 `avail == 0` 才调用 `wait_for_event`（否则 CPU 狂转导致声音百倍快进）；必须启动前先预填一帧静音，并在每次循环先阻塞等待硬件事件后再写入整块 `buffer_frames`。
+- **Windows 便携版 `portable.exe` 误触发管理员提权**：`tauri_build::build()` 默认内嵌的 Manifest 缺少 `<trustInfo>`（`asInvoker`）与 Win10/11 兼容声明，容易被 Windows 误判为旧版安装程序而强求 UAC；必须在 `src-tauri/build.rs` 中通过 `WindowsAttributes::new().app_manifest(...)` + `tauri_build::try_build(...)` 显式注入 `requestedExecutionLevel level="asInvoker"` 与 Windows 10/11 `<supportedOS>`，并在 `tauri.conf.json` 锁定 `nsis.installMode: "currentUser"`。
 - **Tokio 异步中勿跨 `await` 持标准 `RwLock` 锁**：`media_server.rs` 查内存缓存需先 `cloned()` 释放锁再异步写入 socket。
 
 ## 7. 下一步待办（按优先级）
-- [ ] 观察 GitHub Actions `v0.2.0` Release 构建产物（NSIS / MSI / 便携版）并按需扩展新功能（如可选自动打包 `libmpv-2.dll`、全局快捷键或系统媒体键 SMTC 集成）
+- [ ] 下周发布 `v0.2.1` 热修 Release（`main` 已合入 `asInvoker` Windows Manifest 与中文免管理员 NSIS 配置，升版本号打 Tag 即可出包）
+- [ ] 按需扩展新功能（可选申请 SignPath Foundation 免费开源代码签名、自动打包 `libmpv-2.dll`、系统媒体键 SMTC 集成）

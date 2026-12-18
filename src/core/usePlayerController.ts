@@ -8,8 +8,12 @@ import {
   isLyricsFilePath,
   isSubtitleFilePath,
   isTauriRuntime,
+  libraryOpenPlaylist,
   loadExternalLyrics,
   loadSubtitleCues,
+  lyricsApplyOnline,
+  lyricsAutoFetch,
+  lyricsSearchOnline,
   openLocalMediaPaths,
   openLyricsFileDialog,
   openMediaFileDialog,
@@ -54,6 +58,7 @@ import {
   mpvSetSubtitlePos,
   mpvSetSubtitleScale,
   mpvSetSubtitleTrack,
+  mpvSetSurfaceVisible,
   mpvSetVideoEq,
   mpvSetVolume,
   mpvStop,
@@ -91,10 +96,12 @@ import {
   type MediaItem,
   type MpvTrack,
   type NativeAudioState,
+  type OnlineLyricCandidate,
   type PlaybackPlan,
   type PlaybackPreferences,
   type PlayMode,
   type PlaylistPayload,
+  type RecentMediaItem,
   type SleepTimerMode,
   type StageMode,
   type SubtitleCue,
@@ -109,6 +116,26 @@ const PREFS_STORAGE_KEY = "oublier-playback-prefs-v1";
 const RESUME_STORAGE_KEY = "oublier-video-resume-v1";
 const AUDIO_DSP_STORAGE_KEY = "oublier-audio-dsp-v1";
 const AUDIO_OUT_STORAGE_KEY = "oublier-audio-output-v1";
+const RECENT_STORAGE_KEY = "oublier-recent-media-v1";
+
+function loadRecentMedia(): RecentMediaItem[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RecentMediaItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentMedia(list: RecentMediaItem[]) {
+  try {
+    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface ResumeEntry {
   time: number;
@@ -357,6 +384,9 @@ export function usePlayerController() {
 
   const [audioMeta, setAudioMeta] = useState<AudioMetadataPayload | null>(null);
   const [lyricsVisible, setLyricsVisible] = useState(true);
+  // Start directly on the unified Pure-White Hand-Drawn Home & Media Library main window
+  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [recentItems, setRecentItems] = useState<RecentMediaItem[]>(() => loadRecentMedia());
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -384,11 +414,13 @@ export function usePlayerController() {
   const media: MediaItem | null =
     activeIndex >= 0 && activeIndex < playlist.length ? playlist[activeIndex] : null;
 
-  const stage: StageMode = !media
-    ? "sanctuary"
-    : media.kind === "video"
-      ? "cinema"
-      : "soundscape";
+  const stage: StageMode = libraryOpen
+    ? "library"
+    : !media
+      ? "sanctuary"
+      : media.kind === "video"
+        ? "cinema"
+        : "soundscape";
 
   const useMpv = Boolean(
     media &&
@@ -460,28 +492,49 @@ export function usePlayerController() {
 
   const scheduleHudHide = useCallback(() => {
     clearIdleTimer();
+    const isImmersive =
+      (stage === "cinema" && !isPip) || (stage === "soundscape" && !isAudioMini);
     if (
-      stage !== "cinema" ||
-      !isPlaying ||
+      !isImmersive ||
+      (stage === "cinema" && !isPlaying) ||
       hudHoveredRef.current ||
       playlistOpen ||
       subtitleMenuOpen ||
-      videoSettingsOpen
+      videoSettingsOpen ||
+      audioSettingsOpen
     ) {
       return;
     }
     idleTimerRef.current = window.setTimeout(() => {
-      if (!hudHoveredRef.current && !playlistOpen && !subtitleMenuOpen && !videoSettingsOpen) {
+      if (
+        !hudHoveredRef.current &&
+        !playlistOpen &&
+        !subtitleMenuOpen &&
+        !videoSettingsOpen &&
+        !audioSettingsOpen
+      ) {
         setHudVisible(false);
       }
     }, HUD_IDLE_TIMEOUT_MS);
-  }, [clearIdleTimer, isPlaying, playlistOpen, stage, subtitleMenuOpen, videoSettingsOpen]);
+  }, [
+    audioSettingsOpen,
+    clearIdleTimer,
+    isAudioMini,
+    isPip,
+    isPlaying,
+    playlistOpen,
+    stage,
+    subtitleMenuOpen,
+    videoSettingsOpen,
+  ]);
 
   const wakeHud = useCallback(() => {
-    if (stage !== "cinema") return;
+    const isImmersive =
+      (stage === "cinema" && !isPip) || (stage === "soundscape" && !isAudioMini);
+    if (!isImmersive) return;
     setHudVisible(true);
     scheduleHudHide();
-  }, [scheduleHudHide, stage]);
+  }, [isAudioMini, isPip, scheduleHudHide, stage]);
 
   const setHudHovered = useCallback(
     (hovered: boolean) => {
@@ -497,12 +550,19 @@ export function usePlayerController() {
   );
 
   useEffect(() => {
+    hudHoveredRef.current = false;
+  }, [stage, isPip, isAudioMini]);
+
+  useEffect(() => {
+    const isImmersive =
+      (stage === "cinema" && !isPip) || (stage === "soundscape" && !isAudioMini);
     if (
-      stage !== "cinema" ||
-      !isPlaying ||
+      !isImmersive ||
+      (stage === "cinema" && !isPlaying) ||
       playlistOpen ||
       subtitleMenuOpen ||
-      videoSettingsOpen
+      videoSettingsOpen ||
+      audioSettingsOpen
     ) {
       clearIdleTimer();
       setHudVisible(true);
@@ -511,10 +571,13 @@ export function usePlayerController() {
     }
   }, [
     stage,
+    isPip,
+    isAudioMini,
     isPlaying,
     playlistOpen,
     subtitleMenuOpen,
     videoSettingsOpen,
+    audioSettingsOpen,
     clearIdleTimer,
     scheduleHudHide,
   ]);
@@ -618,6 +681,7 @@ export function usePlayerController() {
       blobUrlsRef.current = nextBlobUrls;
 
       const nextActive = payload.items[payload.activeIndex];
+      setLibraryOpen(false);
       prepareMediaSwitch(nextActive?.kind, false);
 
       const keepPip = isPipRef.current && nextActive?.kind === "video";
@@ -634,6 +698,90 @@ export function usePlayerController() {
       setPlaylistLabel(payload.sourceLabel);
     },
     [prepareMediaSwitch, revokeOldBlobs]
+  );
+
+  // Record active local media into persisted Recent History
+  useEffect(() => {
+    if (!media || !media.path || media.streamUrl.startsWith("blob:")) return;
+    const parentName =
+      media.path
+        .replace(/[\\/][^\\/]+$/, "")
+        .split(/[\\/]/)
+        .filter(Boolean)
+        .pop() ?? "本地文件";
+    const entry: RecentMediaItem = {
+      path: media.path,
+      title: media.title,
+      kind: media.kind,
+      extension: media.extension,
+      fileSize: media.fileSize,
+      playedAt: Date.now(),
+      parentName,
+    };
+    setRecentItems((prev) => {
+      const key = media.path.toLowerCase();
+      const filtered = prev.filter((item) => item.path.toLowerCase() !== key);
+      const next = [entry, ...filtered].slice(0, 60);
+      saveRecentMedia(next);
+      return next;
+    });
+  }, [media]);
+
+  const clearRecentItems = useCallback(() => {
+    setRecentItems([]);
+    saveRecentMedia([]);
+    showToast("已清空最近播放记录");
+  }, [showToast]);
+
+  const openLibrary = useCallback(async () => {
+    setPlaylistOpen(false);
+    setVideoSettingsOpen(false);
+    setAudioSettingsOpen(false);
+    setSubtitleMenuOpen(false);
+
+    if (useMpvRef.current) {
+      void mpvSetPaused(true);
+      void mpvSetSurfaceVisible(false);
+    }
+    if (isPipRef.current) {
+      isPipRef.current = false;
+      setIsPip(false);
+    }
+    if (isAudioMiniRef.current) {
+      isAudioMiniRef.current = false;
+      setIsAudioMini(false);
+    }
+
+    setLibraryOpen(true);
+    await setWindowShellMode("player", isPinnedRef.current);
+  }, []);
+
+  const closeLibrary = useCallback(async () => {
+    setLibraryOpen(false);
+    if (activeMediaRef.current) {
+      if (useMpvRef.current) {
+        void mpvSetSurfaceVisible(true);
+      }
+      return;
+    }
+    await setWindowShellMode("widget", false);
+  }, []);
+
+  const playFromLibrary = useCallback(
+    async (paths: string[], activePath: string, sourceLabel: string) => {
+      try {
+        const payload = await libraryOpenPlaylist({
+          paths,
+          activePath,
+          sourceLabel,
+        });
+        applyPlaylistPayload(payload);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast(msg);
+      }
+    },
+    [applyPlaylistPayload, showToast]
   );
 
   const restartCurrentFromStart = useCallback(() => {
@@ -804,6 +952,7 @@ export function usePlayerController() {
     setAbLoopA(null);
     setAbLoopB(null);
     setAudioMeta(null);
+    setLibraryOpen(false);
     setCanInstallCodec(false);
     setPlaylist([]);
     setActiveIndex(-1);
@@ -1270,7 +1419,7 @@ export function usePlayerController() {
         const useXf = crossfadeNextLoadRef.current;
         crossfadeNextLoadRef.current = false;
 
-        // Fetch cover art & synced .lrc/embedded lyrics in parallel without blocking audio start
+        // Fetch cover art & synced .lrc/embedded lyrics in parallel, auto-searching online if missing
         void getAudioMetadata(media.id)
           .then(async (meta) => {
             if (cancelled) return;
@@ -1292,12 +1441,39 @@ export function usePlayerController() {
                 // Ignore malformed dropped lyrics
               }
             }
-            if (!cancelled) {
-              setAudioMeta(nextMeta);
+            if (cancelled) return;
+            setAudioMeta(nextMeta);
+
+            if (nextMeta.lyrics.length === 0 && prefsRef.current.autoOnlineLyrics) {
+              // Silently fetch and cache synced lyrics in the background — never expose search chrome
+              void lyricsAutoFetch({
+                mediaPath: media.path,
+                title: media.title,
+                artist: nextMeta.artist,
+                album: nextMeta.album,
+                duration: durationRef.current > 0 ? durationRef.current : null,
+              })
+                .then((online) => {
+                  if (!cancelled && online && online.lines.length > 0) {
+                    setAudioMeta((prev) => ({
+                      artist: prev?.artist ?? (online.matchedArtist || null),
+                      album: prev?.album ?? null,
+                      coverUrl: prev?.coverUrl ?? null,
+                      lyrics: online.lines,
+                      lyricsSynced: online.synced,
+                      lyricsSource: online.source,
+                    }));
+                  }
+                })
+                .catch(() => {
+                  // Silently ignore offline/unmatched tracks
+                });
             }
           })
           .catch(() => {
-            if (!cancelled) setAudioMeta(null);
+            if (!cancelled) {
+              setAudioMeta(null);
+            }
           });
 
         try {
@@ -2467,16 +2643,77 @@ export function usePlayerController() {
     }
   }, [audioMeta, media, showToast]);
 
+  const pickLocalLyricsFile = useCallback(async () => {
+    if (!media || media.kind !== "audio") return;
+    try {
+      const loaded = await openLyricsFileDialog();
+      if (!loaded) return;
+      setAudioMeta((prev) => ({
+        artist: prev?.artist ?? null,
+        album: prev?.album ?? null,
+        coverUrl: prev?.coverUrl ?? null,
+        lyrics: loaded.lines,
+        lyricsSynced: loaded.synced,
+        lyricsSource: "lrc",
+      }));
+      setLyricsVisible(true);
+      showToast(`已导入歌词 · ${loaded.label}`, "lyrics");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(msg, "lyrics");
+    }
+  }, [media, showToast]);
+
+  const searchOnlineLyrics = useCallback(
+    async (query: string): Promise<OnlineLyricCandidate[]> => {
+      return lyricsSearchOnline(query, durationRef.current > 0 ? durationRef.current : null);
+    },
+    []
+  );
+
+  const applyOnlineLyricCandidate = useCallback(
+    async (candidate: OnlineLyricCandidate) => {
+      if (!media || media.kind !== "audio") return;
+      try {
+        const res = await lyricsApplyOnline({
+          mediaPath: media.path,
+          rawLrc: candidate.rawLrc,
+          source: `online-${candidate.provider}`,
+          matchedTitle: candidate.title,
+          matchedArtist: candidate.artist,
+        });
+        setAudioMeta((prev) => ({
+          artist: prev?.artist ?? (res.matchedArtist || null),
+          album: prev?.album ?? null,
+          coverUrl: prev?.coverUrl ?? null,
+          lyrics: res.lines,
+          lyricsSynced: res.synced,
+          lyricsSource: res.source,
+        }));
+        setLyricsVisible(true);
+        showToast(`已切换歌词 · ${candidate.title}`, "lyrics");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast(msg, "lyrics");
+      }
+    },
+    [media, showToast]
+  );
+
   const toggleFullscreen = useCallback(async () => {
     if (isPipRef.current) {
       await togglePip();
+      return;
+    }
+    if (isAudioMiniRef.current) {
+      await toggleAudioMini();
       return;
     }
     const next = await setWindowFullscreen(!isFullscreen);
     setIsFullscreen(next.fullscreen);
     setIsMaximized(next.maximized);
     wakeHud();
-  }, [isFullscreen, togglePip, wakeHud]);
+  }, [isFullscreen, toggleAudioMini, togglePip, wakeHud]);
 
   const togglePin = useCallback(async () => {
     const next = await setWindowAlwaysOnTop(!isPinned);
@@ -2495,15 +2732,61 @@ export function usePlayerController() {
     setIsFullscreen(next.fullscreen);
   }, []);
 
+  const quitApp = useCallback(async () => {
+    persistCurrentResumeIfNeeded();
+    void stopActiveTranscode();
+    await mpvStop();
+    await audioStop();
+    const el = mediaElRef.current;
+    if (el) {
+      el.pause();
+    }
+    await closeWindow();
+  }, [persistCurrentResumeIfNeeded]);
+
   const handleClose = useCallback(() => {
+    // Closing the Main Home/Library window:
+    // - If audio is actively playing in background -> shrink to Living Floating Audio Mini
+    // - Otherwise -> stop any paused video and fold neatly into the Desktop Floating Triangle Sprite
+    if (libraryOpen) {
+      if (media && media.kind === "audio" && isPlayingRef.current) {
+        setLibraryOpen(false);
+        isAudioMiniRef.current = true;
+        setIsAudioMini(true);
+        void setWindowShellMode("audiomini", true);
+        return;
+      }
+      if (media) {
+        void returnToSanctuary();
+        return;
+      }
+      void closeLibrary();
+      return;
+    }
+
+    // Closing Full Player keeps playback alive in a compact hand-drawn Mini Player;
+    // Clicking × directly on the Mini Player quits the application immediately.
     if (media) {
-      void returnToSanctuary();
+      if (media.kind === "video" && !isPipRef.current) {
+        void togglePip();
+        return;
+      }
+      if (media.kind === "audio" && !isAudioMiniRef.current) {
+        void toggleAudioMini();
+        return;
+      }
+      void quitApp();
       return;
     }
     void closeWindow();
-  }, [media, returnToSanctuary]);
+  }, [closeLibrary, libraryOpen, media, quitApp, returnToSanctuary, toggleAudioMini, togglePip]);
 
-  // Subscribe to native Tauri drag-and-drop & live window resize state
+  const openLocalPathsRef = useRef(openLocalPaths);
+  useEffect(() => {
+    openLocalPathsRef.current = openLocalPaths;
+  }, [openLocalPaths]);
+
+  // Subscribe to native Tauri drag-and-drop & live window resize state strictly once on mount
   useEffect(() => {
     let cleanupDrop: (() => void) | undefined;
     let cleanupResize: (() => void) | undefined;
@@ -2514,7 +2797,7 @@ export function usePlayerController() {
       onFileDrop: (paths) => {
         setIsDraggingFile(false);
         if (paths.length > 0) {
-          void openLocalPaths(paths);
+          void openLocalPathsRef.current(paths);
         }
       },
     }).then((fn) => {
@@ -2538,7 +2821,7 @@ export function usePlayerController() {
       cleanupDrop?.();
       cleanupResize?.();
     };
-  }, [openLocalPaths]);
+  }, []);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -2554,6 +2837,11 @@ export function usePlayerController() {
       }
 
       if (event.key === "Escape") {
+        if (libraryOpen) {
+          event.preventDefault();
+          void closeLibrary();
+          return;
+        }
         if (videoSettingsOpen) {
           event.preventDefault();
           setVideoSettingsOpen(false);
@@ -2594,7 +2882,7 @@ export function usePlayerController() {
         }
       }
 
-      if (!media) return;
+      if (!media || libraryOpen) return;
       const step = prefsRef.current.seekStep;
 
       switch (event.code) {
@@ -2711,7 +2999,7 @@ export function usePlayerController() {
           }
           break;
         case "KeyF":
-          if (stage === "cinema") {
+          if (stage === "cinema" || stage === "soundscape") {
             event.preventDefault();
             void toggleFullscreen();
           }
@@ -2726,10 +3014,12 @@ export function usePlayerController() {
     abLoopB,
     audioSettingsOpen,
     clearAbLoop,
+    closeLibrary,
     cycleSubtitleTrack,
     isAudioMini,
     isFullscreen,
     isPip,
+    libraryOpen,
     media,
     openFilePicker,
     playNext,
@@ -2853,6 +3143,16 @@ export function usePlayerController() {
     audioMeta,
     lyricsVisible,
     toggleLyricsOrPick,
+    pickLocalLyricsFile,
+    searchOnlineLyrics,
+    applyOnlineLyricCandidate,
+    libraryOpen,
+    openLibrary,
+    closeLibrary,
+    playFromLibrary,
+    recentItems,
+    clearRecentItems,
+    openLocalPaths,
     playlist,
     activeIndex,
     playlistLabel,
@@ -2900,5 +3200,6 @@ export function usePlayerController() {
     handleMinimize,
     handleToggleMaximize,
     handleClose,
+    quitApp,
   };
 }

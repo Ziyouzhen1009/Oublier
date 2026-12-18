@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import {
   SketchCameraIcon,
+  SketchClockIcon,
   SketchForward10Icon,
   SketchFrameStepIcon,
   SketchLyricsIcon,
@@ -56,7 +57,7 @@ export function ToastPill({ toast }: ToastPillProps) {
       case "output":
         return <SketchSlidersIcon size={15} />;
       case "timer":
-        return <SketchRepeatIcon size={15} />;
+        return <SketchClockIcon size={15} />;
       case "screenshot":
         return <SketchCameraIcon size={15} />;
       case "pip":
@@ -79,17 +80,15 @@ export function ToastPill({ toast }: ToastPillProps) {
             exit={{ opacity: 0, y: -8, scale: 0.94 }}
             transition={{ type: "spring", stiffness: 460, damping: 32 }}
           >
-            <LiquidGlass
-              variant="subtle"
-              refract="soft"
-              radius={9999}
-              interactive={false}
+            <SketchPanel
+              shape="pill"
+              elevation="subtle"
               className="toast-pill"
               contentClassName="toast-pill-inner tabular-nums"
             >
               {renderIcon(toast.icon)}
               <span>{toast.label}</span>
-            </LiquidGlass>
+            </SketchPanel>
           </motion.div>
         )}
       </AnimatePresence>

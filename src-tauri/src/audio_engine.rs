@@ -826,10 +826,12 @@ struct WasapiSink {
     wire_format: PcmWireFormat,
     sample_rate: u32,
     bits_per_sample: u16,
+    buffer_frames: usize,
     device_name: String,
     exclusive_active: bool,
     exclusive_fallback_reason: Option<String>,
     started: bool,
+    prefilled: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -924,23 +926,38 @@ impl WasapiSink {
                 };
 
                 if init_ok {
-                    if let (Ok(event), Ok(render)) = (
+                    if let (Ok(event), Ok(render), Ok(buf_frames)) = (
                         client.set_get_eventhandle(),
                         client.get_audiorenderclient(),
+                        client.get_buffer_size(),
                     ) {
                         let actual_wire = wire_format_from_wave(&matched).unwrap_or(wire_fmt);
-                        return Ok(Self {
-                            sample_rate: matched.get_samplespersec(),
-                            bits_per_sample: matched.get_validbitspersample().max(matched.get_bitspersample()),
-                            client,
-                            render,
-                            event,
-                            wire_format: actual_wire,
-                            device_name,
-                            exclusive_active: true,
-                            exclusive_fallback_reason: None,
-                            started: false,
-                        });
+                        let valid_layout = matched.get_nchannels() == 2
+                            && matched.get_blockalign() as usize
+                                == actual_wire.bytes_per_stereo_frame()
+                            && buf_frames > 0;
+                        if valid_layout {
+                            let valid_bits = matched.get_validbitspersample();
+                            let reported_bits = if valid_bits > 0 {
+                                valid_bits
+                            } else {
+                                matched.get_bitspersample()
+                            };
+                            return Ok(Self {
+                                sample_rate: matched.get_samplespersec(),
+                                bits_per_sample: reported_bits,
+                                buffer_frames: buf_frames as usize,
+                                client,
+                                render,
+                                event,
+                                wire_format: actual_wire,
+                                device_name,
+                                exclusive_active: true,
+                                exclusive_fallback_reason: None,
+                                started: false,
+                                prefilled: false,
+                            });
+                        }
                     }
                 }
             }
@@ -984,10 +1001,12 @@ impl WasapiSink {
         let render = client
             .get_audiorenderclient()
             .map_err(|e| format!("获取 WASAPI 渲染客户端失败: {e}"))?;
+        let buffer_frames = client.get_buffer_size().unwrap_or(0) as usize;
 
         Ok(Self {
             sample_rate: desired.get_samplespersec(),
             bits_per_sample: 32,
+            buffer_frames,
             client,
             render,
             event,
@@ -996,11 +1015,20 @@ impl WasapiSink {
             exclusive_active: false,
             exclusive_fallback_reason: fallback_reason,
             started: false,
+            prefilled: false,
         })
     }
 
     fn ensure_started(&mut self) -> Result<(), String> {
         if !self.started {
+            // In WASAPI Event-Driven Exclusive mode, pre-fill one full silent hardware
+            // buffer before Start() so the DMA engine starts glitch-free and reliably
+            // pulses the synchronization event at every exact hardware period.
+            if self.exclusive_active && !self.prefilled && self.buffer_frames > 0 {
+                let silence = vec![0u8; self.buffer_frames * self.wire_format.bytes_per_stereo_frame()];
+                let _ = self.render.write_to_device(&silence, None);
+                self.prefilled = true;
+            }
             self.client
                 .start_stream()
                 .map_err(|e| format!("启动 WASAPI 音频流失败: {e}"))?;
@@ -1012,7 +1040,37 @@ impl WasapiSink {
     fn stop(&mut self) {
         if self.started {
             let _ = self.client.stop_stream();
+            if self.exclusive_active {
+                let _ = self.client.reset_stream();
+                self.prefilled = false;
+            }
             self.started = false;
+        }
+    }
+
+    fn wait_next_chunk_frames(&self) -> usize {
+        if self.exclusive_active {
+            // CRITICAL: In Event-Driven Exclusive mode, GetCurrentPadding() always returns 0,
+            // so get_available_space_in_frames() is NEVER 0. We MUST block on the hardware
+            // event handle on EVERY iteration and write one exact period (`buffer_frames`).
+            let period_ms = (self.buffer_frames as u64)
+                .saturating_mul(1000)
+                .checked_div(self.sample_rate.max(1) as u64)
+                .unwrap_or(20);
+            let timeout_ms = (period_ms.saturating_mul(4)).clamp(80, 500) as u32;
+            if !self.wait_ready(timeout_ms) {
+                return 0;
+            }
+            self.buffer_frames
+        } else {
+            let mut avail = self.available_frames();
+            if avail == 0 {
+                if !self.wait_ready(45) {
+                    return 0;
+                }
+                avail = self.available_frames();
+            }
+            avail
         }
     }
 
@@ -1491,13 +1549,7 @@ fn run_audio_worker(rx: Receiver<AudioCmd>, app: AppHandle) {
                 continue;
             };
 
-            let mut avail = active_sink.available_frames();
-            if avail == 0 {
-                if !active_sink.wait_ready(45) {
-                    continue;
-                }
-                avail = active_sink.available_frames();
-            }
+            let avail = active_sink.wait_next_chunk_frames();
             if avail == 0 {
                 continue;
             }
@@ -1583,6 +1635,9 @@ fn run_audio_worker(rx: Receiver<AudioCmd>, app: AppHandle) {
                 last_energy = 0.0;
                 if let Some(s) = sink.as_mut() {
                     s.stop();
+                    if s.exclusive_active {
+                        sink = None;
+                    }
                 }
                 emit_snapshot(
                     &app,

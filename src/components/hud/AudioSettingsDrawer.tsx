@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import {
   SketchCheckIcon,
   SketchCloseIcon,
@@ -142,9 +142,8 @@ export function AudioSettingsDrawer({
           onMouseLeave={() => onHoverChange(false)}
           onWheel={(e) => e.stopPropagation()}
         >
-          <LiquidGlass
-            refract="deep"
-            radius={26}
+          <SketchPanel
+            shape="drawer"
             className="video-settings-drawer audio-settings-drawer"
             contentClassName="video-settings-inner"
           >
@@ -265,6 +264,7 @@ export function AudioSettingsDrawer({
                                 max={12}
                                 step={0.5}
                                 value={val}
+                                style={{ ["--range-pct" as string]: `${Math.round(((val + 12) / 24) * 100)}%` }}
                                 aria-label={`${freq} Hz 频段`}
                                 onChange={(e) => onSetEqBand(idx, Number(e.target.value))}
                               />
@@ -287,6 +287,7 @@ export function AudioSettingsDrawer({
                         max={12}
                         step={0.5}
                         value={dsp.preampDb}
+                        style={{ ["--range-pct" as string]: `${Math.round(((dsp.preampDb + 12) / 24) * 100)}%` }}
                         onChange={(e) => onUpdateDsp({ preampDb: Number(e.target.value) })}
                       />
                       <span className="vset-slider-val tabular-nums">
@@ -305,6 +306,7 @@ export function AudioSettingsDrawer({
                         max={1}
                         step={0.05}
                         value={dsp.balance}
+                        style={{ ["--range-pct" as string]: `${Math.round(((dsp.balance + 1) / 2) * 100)}%` }}
                         onChange={(e) => onUpdateDsp({ balance: Number(e.target.value) })}
                       />
                       <span className="vset-slider-val tabular-nums">
@@ -519,7 +521,7 @@ export function AudioSettingsDrawer({
                 </div>
               )}
             </div>
-          </LiquidGlass>
+          </SketchPanel>
         </motion.aside>
       )}
     </AnimatePresence>

@@ -5,13 +5,12 @@ import {
   SketchFloatingShadow,
   SketchFloatingTriangle,
 } from "@/components/sketch/SketchIcons";
-import type { MediaPickerFilter } from "@/bridge/mediaBridge";
 import { startWindowDrag } from "@/bridge/windowBridge";
 
 interface SanctuaryStageProps {
   isDraggingFile: boolean;
   errorMessage: string | null;
-  onOpenFile: (filter?: MediaPickerFilter) => void;
+  onOpenHome: () => void;
   onClose: () => void;
 }
 
@@ -20,7 +19,7 @@ const DRAG_THRESHOLD_PX = 5;
 export function SanctuaryStage({
   isDraggingFile,
   errorMessage,
-  onOpenFile,
+  onOpenHome,
   onClose,
 }: SanctuaryStageProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -34,7 +33,7 @@ export function SanctuaryStage({
     };
   }, []);
 
-  // Tap (< 5px movement) opens the media picker; press & drag (>= 5px) moves the floating sprite
+  // Tap (< 5px movement) unfolds the Main Home Window; press & drag (>= 5px) moves the floating sprite
   const handleSpriteMouseDown = (e: MouseEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -69,7 +68,7 @@ export function SanctuaryStage({
       const wasDragged = dragged;
       cleanup();
       if (!wasDragged) {
-        onOpenFile("all");
+        onOpenHome();
       }
     };
 
@@ -132,8 +131,8 @@ export function SanctuaryStage({
           type="button"
           className="floating-triangle-hit"
           onMouseDown={handleSpriteMouseDown}
-          aria-label="轻点选择视频或音频，按住拖动位置，或直接拖入文件"
-          title="轻点选片 · 拖入秒播 · 按住移动"
+          aria-label="轻点展开主界面，按住拖动位置，或直接拖入文件播放"
+          title="轻点展开主界面 · 拖入秒播 · 按住移动"
         >
           <SketchFloatingTriangle isHovering={isHovered} isDragging={isDraggingFile} />
         </button>
@@ -182,15 +181,15 @@ export function SanctuaryStage({
             </motion.div>
           ) : showMiniControls ? (
             <motion.button
-              key="mini-close"
+              key="exit-orb"
               type="button"
               className="floating-exit-orb"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={onClose}
-              initial={{ opacity: 0, y: 6, scale: 0.88 }}
+              initial={{ opacity: 0, y: 6, scale: 0.86 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 5, scale: 0.88 }}
-              whileHover={{ scale: 1.12 }}
+              exit={{ opacity: 0, y: 5, scale: 0.86 }}
+              whileHover={{ scale: 1.12, rotate: 4 }}
               whileTap={{ scale: 0.9 }}
               transition={{ type: "spring", stiffness: 460, damping: 26 }}
               title="退出 Oublier"

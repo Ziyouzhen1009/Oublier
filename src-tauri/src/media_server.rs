@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::fs::File;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufReader, SeekFrom};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Semaphore};
 
 use crate::audio_meta::{
     discover_external_lrc, extract_audio_cover, extract_embedded_audio_meta, load_external_lrc,
@@ -75,6 +75,8 @@ pub struct MediaRegistry {
     probe_cache: Arc<RwLock<HashMap<String, MediaProbeInfo>>>,
     subtitle_cache: Arc<RwLock<HashMap<String, Vec<SubtitleCue>>>>,
     cover_cache: Arc<RwLock<HashMap<String, Option<(Vec<u8>, &'static str)>>>>,
+    thumb_cache: Arc<RwLock<HashMap<String, Option<Vec<u8>>>>>,
+    thumb_sem: Arc<Semaphore>,
     audio_meta_cache: Arc<RwLock<HashMap<String, AudioMetadataPayload>>>,
     active_transcode: Arc<Mutex<Option<ActiveTranscode>>>,
 }
@@ -108,6 +110,8 @@ impl MediaRegistry {
             probe_cache: Arc::new(RwLock::new(HashMap::new())),
             subtitle_cache: Arc::new(RwLock::new(HashMap::new())),
             cover_cache: Arc::new(RwLock::new(HashMap::new())),
+            thumb_cache: Arc::new(RwLock::new(HashMap::new())),
+            thumb_sem: Arc::new(Semaphore::new(3)),
             audio_meta_cache: Arc::new(RwLock::new(HashMap::new())),
             active_transcode: Arc::new(Mutex::new(None)),
         };
@@ -206,6 +210,17 @@ impl MediaRegistry {
         )
     }
 
+    pub fn cover_url_for(&self, id: &str) -> String {
+        self.cover_url(id)
+    }
+
+    pub fn thumb_url_for(&self, id: &str) -> String {
+        format!(
+            "http://127.0.0.1:{}/thumb/{}/{}",
+            self.port, self.session_token, id
+        )
+    }
+
     fn transcode_base_url(&self, id: &str, mode: PlaybackMode) -> String {
         format!(
             "http://127.0.0.1:{}/transcode/{}/{}?mode={}",
@@ -237,6 +252,9 @@ impl MediaRegistry {
             guard.clear();
         }
         if let Ok(mut guard) = self.cover_cache.write() {
+            guard.clear();
+        }
+        if let Ok(mut guard) = self.thumb_cache.write() {
             guard.clear();
         }
     }
@@ -486,12 +504,41 @@ impl MediaRegistry {
         Ok(payload)
     }
 
-    fn resolve_cover(&self, token: &str, id: &str) -> Option<(Vec<u8>, &'static str)> {
+    async fn resolve_cover_lazy(&self, token: &str, id: &str) -> Option<(Vec<u8>, &'static str)> {
         if token != self.session_token {
             return None;
         }
-        let guard = self.cover_cache.read().ok()?;
-        guard.get(id).and_then(|opt| opt.clone())
+        if let Ok(guard) = self.cover_cache.read() {
+            if let Some(cached) = guard.get(id) {
+                return cached.clone();
+            }
+        }
+        let entry = self.resolve_by_id(id)?;
+        if entry.kind != MediaKind::Audio {
+            return None;
+        }
+        let _permit = self.thumb_sem.acquire().await.ok()?;
+        // Double-check after acquiring permit
+        if let Ok(guard) = self.cover_cache.read() {
+            if let Some(cached) = guard.get(id) {
+                return cached.clone();
+            }
+        }
+        let path = entry.path.clone();
+        let extracted = tokio::task::spawn_blocking(move || {
+            let ffmpeg_bin = find_ffmpeg_binary();
+            extract_audio_cover(ffmpeg_bin.as_deref(), &path)
+        })
+        .await
+        .ok()
+        .flatten();
+        if let Ok(mut guard) = self.cover_cache.write() {
+            if guard.len() > 400 {
+                guard.clear();
+            }
+            guard.insert(id.to_string(), extracted.clone());
+        }
+        extracted
     }
 }
 
@@ -621,7 +668,7 @@ Connection: close\r\n\r\n";
             serve_transcoded_stream(&mut stream, &registry, &entry, query_string, is_head).await
         }
         "cover" => {
-            let Some((bytes, mime)) = registry.resolve_cover(segments[1], segments[2]) else {
+            let Some((bytes, mime)) = registry.resolve_cover_lazy(segments[1], segments[2]).await else {
                 send_status(&mut stream, "404 Not Found").await?;
                 return Ok(());
             };
@@ -630,6 +677,7 @@ Connection: close\r\n\r\n";
 Content-Type: {mime}\r\n\
 Content-Length: {}\r\n\
 Access-Control-Allow-Origin: *\r\n\
+Vary: Origin\r\n\
 Cache-Control: max-age=3600\r\n\
 Connection: close\r\n\r\n",
                 bytes.len()
@@ -646,7 +694,7 @@ Connection: close\r\n\r\n",
                 send_status(&mut stream, "404 Not Found").await?;
                 return Ok(());
             };
-            serve_video_thumbnail(&mut stream, &entry, query_string, is_head).await
+            serve_video_thumbnail(&mut stream, &registry, segments[2], &entry, query_string, is_head).await
         }
         _ => {
             send_status(&mut stream, "404 Not Found").await?;
@@ -881,11 +929,14 @@ Connection: close\r\n\r\n"
 
 async fn serve_video_thumbnail(
     stream: &mut TcpStream,
+    registry: &MediaRegistry,
+    media_id: &str,
     entry: &RegisteredMedia,
     query_string: &str,
     is_head: bool,
 ) -> std::io::Result<()> {
     let mut target_sec: f64 = 0.0;
+    let mut target_width: u32 = 260;
     for pair in query_string.split('&') {
         if let Some((k, v)) = pair.split_once('=') {
             if k == "t" {
@@ -894,7 +945,41 @@ async fn serve_video_thumbnail(
                         target_sec = parsed;
                     }
                 }
+            } else if k == "w" {
+                if let Ok(parsed) = v.parse::<u32>() {
+                    target_width = parsed.clamp(160, 960);
+                }
             }
+        }
+    }
+
+    let cache_key = format!("{media_id}:{}:{target_width}", target_sec.round() as u64);
+    let cached_lookup = registry
+        .thumb_cache
+        .read()
+        .ok()
+        .and_then(|guard| guard.get(&cache_key).cloned());
+    if let Some(cached_opt) = cached_lookup {
+        if let Some(bytes) = cached_opt {
+            let headers = format!(
+                "HTTP/1.1 200 OK\r\n\
+Content-Type: image/jpeg\r\n\
+Content-Length: {}\r\n\
+Access-Control-Allow-Origin: *\r\n\
+Vary: Origin\r\n\
+Cache-Control: public, max-age=3600\r\n\
+Connection: close\r\n\r\n",
+                bytes.len()
+            );
+            stream.write_all(headers.as_bytes()).await?;
+            if !is_head {
+                stream.write_all(&bytes).await?;
+            }
+            stream.flush().await?;
+            return Ok(());
+        } else {
+            send_status(stream, "404 Not Found").await?;
+            return Ok(());
         }
     }
 
@@ -903,44 +988,67 @@ async fn serve_video_thumbnail(
         return Ok(());
     };
 
+    let Ok(_permit) = registry.thumb_sem.acquire().await else {
+        send_status(stream, "503 Service Unavailable").await?;
+        return Ok(());
+    };
+
     let path = entry.path.clone();
+    let scale_filter = format!("scale={target_width}:-2:flags=fast_bilinear");
     let jpeg_bytes = tokio::task::spawn_blocking(move || {
         #[cfg(target_os = "windows")]
         use std::os::windows::process::CommandExt;
 
-        let mut cmd = std::process::Command::new(&ffmpeg);
-        cmd.args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-ss",
-            &format!("{target_sec:.2}"),
-            "-i",
-            &path.to_string_lossy(),
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=224:-2:flags=fast_bilinear",
-            "-q:v",
-            "6",
-            "-f",
-            "image2pipe",
-            "-vcodec",
-            "mjpeg",
-            "pipe:1",
-        ]);
-        #[cfg(target_os = "windows")]
-        cmd.creation_flags(0x0800_0000);
+        let extract_at = |sec: f64| -> Option<Vec<u8>> {
+            let mut cmd = std::process::Command::new(&ffmpeg);
+            cmd.args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-ss",
+                &format!("{sec:.2}"),
+                "-i",
+                &path.to_string_lossy(),
+                "-frames:v",
+                "1",
+                "-vf",
+                &scale_filter,
+                "-q:v",
+                "4",
+                "-f",
+                "image2pipe",
+                "-vcodec",
+                "mjpeg",
+                "pipe:1",
+            ]);
+            #[cfg(target_os = "windows")]
+            cmd.creation_flags(0x0800_0000);
 
-        let output = cmd.output().ok()?;
-        if !output.status.success() || output.stdout.is_empty() {
-            return None;
-        }
-        Some(output.stdout)
+            let output = cmd.output().ok()?;
+            if !output.status.success() || output.stdout.is_empty() {
+                return None;
+            }
+            Some(output.stdout)
+        };
+
+        extract_at(target_sec).or_else(|| {
+            if target_sec > 0.1 {
+                extract_at(0.0)
+            } else {
+                None
+            }
+        })
     })
     .await
     .ok()
     .flatten();
+
+    if let Ok(mut guard) = registry.thumb_cache.write() {
+        if guard.len() > 320 {
+            guard.clear();
+        }
+        guard.insert(cache_key, jpeg_bytes.clone());
+    }
 
     let Some(bytes) = jpeg_bytes else {
         send_status(stream, "404 Not Found").await?;
@@ -952,6 +1060,7 @@ async fn serve_video_thumbnail(
 Content-Type: image/jpeg\r\n\
 Content-Length: {}\r\n\
 Access-Control-Allow-Origin: *\r\n\
+Vary: Origin\r\n\
 Cache-Control: public, max-age=3600\r\n\
 Connection: close\r\n\r\n",
         bytes.len()

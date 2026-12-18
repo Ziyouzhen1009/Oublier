@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { isInteractiveDragTarget, startWindowDrag } from "@/bridge/windowBridge";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import {
   SketchBackIcon,
   SketchCloseIcon,
@@ -77,7 +77,7 @@ export function TopBar({
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
     >
-      {/* Left: Empty drag space on Sanctuary; hand-drawn media pill when playing */}
+      {/* Left: Hand-drawn media pill when playing */}
       <div className="topbar-left">
         <AnimatePresence mode="wait">
           {!isSketchSanctuary && media ? (
@@ -90,10 +90,8 @@ export function TopBar({
               transition={{ type: "spring", stiffness: 420, damping: 32 }}
               onMouseDown={(e) => e.stopPropagation()}
             >
-              <LiquidGlass
-                variant="subtle"
-                refract="soft"
-                radius={9999}
+              <SketchPanel
+                shape="pill"
                 className="media-title-pill"
                 contentClassName="media-title-pill-inner"
               >
@@ -101,8 +99,8 @@ export function TopBar({
                   type="button"
                   className="lg-icon-btn topbar-small-btn"
                   onClick={onBack}
-                  title="返回"
-                  aria-label="返回"
+                  title="返回主界面"
+                  aria-label="返回主界面"
                 >
                   <SketchBackIcon size={16} />
                 </button>
@@ -123,12 +121,12 @@ export function TopBar({
                   type="button"
                   className="lg-icon-btn topbar-small-btn"
                   onClick={onOpenFile}
-                  title="打开文件"
-                  aria-label="打开文件"
+                  title="打开其他文件"
+                  aria-label="打开其他文件"
                 >
                   <SketchFolderIcon size={15} />
                 </button>
-              </LiquidGlass>
+              </SketchPanel>
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -137,62 +135,10 @@ export function TopBar({
       {/* Dedicated drag spacer strictly isolated from interactive controls */}
       <div className="topbar-drag-spacer" />
 
-      {/* Right: Hand-drawn controls on Sanctuary & inside Liquid Glass capsule during playback */}
-      {isSketchSanctuary ? (
-        <div
-          className="sketch-window-controls"
-          data-no-drag="true"
-          onMouseDown={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="sketch-ctrl-btn sketch-ctrl-pin"
-            data-active={isPinned ? "true" : "false"}
-            onClick={onTogglePin}
-            title={isPinned ? "取消置顶" : "窗口置顶"}
-            aria-label="置顶窗口"
-          >
-            <SketchPinIcon size={18} />
-          </button>
-          <button
-            type="button"
-            className="sketch-ctrl-btn sketch-ctrl-min"
-            onClick={onMinimize}
-            title="最小化"
-            aria-label="最小化"
-          >
-            <SketchMinusIcon size={18} />
-          </button>
-          <button
-            type="button"
-            className="sketch-ctrl-btn sketch-ctrl-max"
-            onClick={onToggleMaximize}
-            title={isExpanded ? "还原窗口" : "最大化窗口"}
-            aria-label={isExpanded ? "还原窗口" : "最大化窗口"}
-          >
-            {isExpanded ? (
-              <SketchRestoreIcon size={18} />
-            ) : (
-              <SketchMaximizeIcon size={18} />
-            )}
-          </button>
-          <button
-            type="button"
-            className="sketch-ctrl-btn sketch-ctrl-close"
-            data-danger="true"
-            onClick={onClose}
-            title="关闭"
-            aria-label="关闭窗口"
-          >
-            <SketchCloseIcon size={18} />
-          </button>
-        </div>
-      ) : (
-        <LiquidGlass
-          variant="subtle"
-          refract="soft"
-          radius={9999}
+      {/* Right: Hand-drawn controls capsule */}
+      {!isSketchSanctuary && (
+        <SketchPanel
+          shape="pill"
           className="window-controls-capsule"
           contentClassName="window-controls-inner"
           onMouseDown={(e) => e.stopPropagation()}
@@ -236,12 +182,12 @@ export function TopBar({
             className="lg-icon-btn topbar-ctrl-btn"
             data-danger="true"
             onClick={onClose}
-            title="收起为桌面浮窗"
-            aria-label="收起为桌面浮窗"
+            title="收为手绘小窗继续播放"
+            aria-label="收为手绘小窗继续播放"
           >
             <SketchCloseIcon size={15.5} />
           </button>
-        </LiquidGlass>
+        </SketchPanel>
       )}
     </motion.header>
   );

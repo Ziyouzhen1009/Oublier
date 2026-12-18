@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import {
   SketchCameraIcon,
   SketchCheckIcon,
@@ -177,9 +177,8 @@ export function VideoSettingsDrawer({
           onMouseLeave={() => onHoverChange(false)}
           onWheel={(e) => e.stopPropagation()}
         >
-          <LiquidGlass
-            refract="deep"
-            radius={26}
+          <SketchPanel
+            shape="drawer"
             className="video-settings-drawer"
             contentClassName="video-settings-inner"
           >
@@ -347,6 +346,7 @@ export function VideoSettingsDrawer({
                           max={50}
                           step={1}
                           value={value}
+                          style={{ ["--range-pct" as string]: `${Math.round(((value + 50) / 100) * 100)}%` }}
                           onChange={(e) => onEqChange({ [field]: Number(e.target.value) })}
                         />
                         <span className="vset-slider-val tabular-nums">
@@ -407,6 +407,11 @@ export function VideoSettingsDrawer({
                         max={useMpv ? 1.5 : 1}
                         step={0.05}
                         value={Math.min(useMpv ? 1.5 : 1, volume)}
+                        style={{
+                          ["--range-pct" as string]: `${Math.round(
+                            (Math.min(useMpv ? 1.5 : 1, volume) / (useMpv ? 1.5 : 1)) * 100
+                          )}%`,
+                        }}
                         onChange={(e) => onVolumeChange(Number(e.target.value))}
                       />
                     </div>
@@ -612,6 +617,9 @@ export function VideoSettingsDrawer({
                             max={2.0}
                             step={0.05}
                             value={videoSettings.subScale}
+                            style={{
+                              ["--range-pct" as string]: `${Math.round(((videoSettings.subScale - 0.5) / 1.5) * 100)}%`,
+                            }}
                             onChange={(e) => onSubScaleChange(Number(e.target.value))}
                           />
                           <span className="vset-slider-val tabular-nums">
@@ -627,6 +635,9 @@ export function VideoSettingsDrawer({
                             max={100}
                             step={1}
                             value={videoSettings.subPos}
+                            style={{
+                              ["--range-pct" as string]: `${Math.round(((videoSettings.subPos - 15) / 85) * 100)}%`,
+                            }}
                             onChange={(e) => onSubPosChange(Number(e.target.value))}
                           />
                           <span className="vset-slider-val tabular-nums">
@@ -841,7 +852,7 @@ export function VideoSettingsDrawer({
                 </div>
               )}
             </div>
-          </LiquidGlass>
+          </SketchPanel>
         </motion.aside>
       )}
     </AnimatePresence>

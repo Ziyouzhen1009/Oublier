@@ -18,8 +18,8 @@ const PIP_MIN_WIDTH: f64 = 320.0;
 const PIP_MIN_HEIGHT: f64 = 180.0;
 const PIP_MARGIN_LOGICAL: f64 = 24.0;
 
-pub const AUDIO_MINI_WIDTH: f64 = 372.0;
-pub const AUDIO_MINI_HEIGHT: f64 = 92.0;
+pub const AUDIO_MINI_WIDTH: f64 = 408.0;
+pub const AUDIO_MINI_HEIGHT: f64 = 128.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -39,6 +39,7 @@ struct PersistedWidgetPos {
 struct ShellInner {
     mode: ShellMode,
     widget_pos: Option<(i32, i32)>,
+    audio_mini_pos: Option<(i32, i32)>,
     player_size: (f64, f64),
     suppress_tracking: bool,
 }
@@ -52,22 +53,23 @@ impl WindowShellState {
         let saved_pos = load_persisted_widget_pos();
         Self {
             inner: Mutex::new(ShellInner {
-                mode: ShellMode::Widget,
+                mode: ShellMode::Player,
                 widget_pos: saved_pos,
+                audio_mini_pos: None,
                 player_size: (DEFAULT_PLAYER_WIDTH, DEFAULT_PLAYER_HEIGHT),
                 suppress_tracking: false,
             }),
         }
     }
 
-    pub fn initialize_as_widget(&self, window: &WebviewWindow) {
-        self.apply_widget_mode(window, true);
+    pub fn initialize_as_player(&self, window: &WebviewWindow) {
+        self.apply_player_mode(window, false, true);
     }
 
     pub fn set_mode(&self, window: &WebviewWindow, mode: ShellMode, player_pinned: bool) {
         match mode {
             ShellMode::Widget => self.apply_widget_mode(window, false),
-            ShellMode::Player => self.apply_player_mode(window, player_pinned),
+            ShellMode::Player => self.apply_player_mode(window, player_pinned, false),
             ShellMode::Pip => self.apply_pip_mode(window),
             ShellMode::AudioMini => self.apply_audio_mini_mode(window),
         }
@@ -77,7 +79,7 @@ impl WindowShellState {
         let Ok(mut guard) = self.inner.lock() else {
             return;
         };
-        if guard.suppress_tracking || guard.mode != ShellMode::Widget {
+        if guard.suppress_tracking {
             return;
         }
         // Ignore minimized/off-screen Win32 sentinel coordinates like (-32000, -32000)
@@ -87,8 +89,16 @@ impl WindowShellState {
         if window.is_minimized().unwrap_or(false) {
             return;
         }
-        guard.widget_pos = Some((pos.x, pos.y));
-        save_persisted_widget_pos(pos.x, pos.y);
+        match guard.mode {
+            ShellMode::Widget => {
+                guard.widget_pos = Some((pos.x, pos.y));
+                save_persisted_widget_pos(pos.x, pos.y);
+            }
+            ShellMode::AudioMini => {
+                guard.audio_mini_pos = Some((pos.x, pos.y));
+            }
+            _ => {}
+        }
     }
 
     pub fn on_window_resized(&self, window: &WebviewWindow, size: PhysicalSize<u32>) {
@@ -133,6 +143,17 @@ impl WindowShellState {
                     }
                 }
             }
+            if guard.mode == ShellMode::AudioMini {
+                if let Ok(pos) = window.outer_position() {
+                    if pos.x > -10000 && pos.y > -10000 {
+                        let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+                        let morph_x = pos.x - (24.0 * scale).round() as i32;
+                        let morph_y = pos.y - (26.0 * scale).round() as i32;
+                        guard.widget_pos = Some((morph_x, morph_y));
+                        save_persisted_widget_pos(morph_x, morph_y);
+                    }
+                }
+            }
             guard.suppress_tracking = true;
             guard.mode = ShellMode::Widget;
             guard.widget_pos
@@ -166,23 +187,39 @@ impl WindowShellState {
         }
     }
 
-    fn apply_player_mode(&self, window: &WebviewWindow, player_pinned: bool) {
-        let (target_w, target_h) = {
+    fn apply_player_mode(
+        &self,
+        window: &WebviewWindow,
+        player_pinned: bool,
+        force_layout: bool,
+    ) {
+        let (target_w, target_h, already_player) = {
             let Ok(mut guard) = self.inner.lock() else {
                 return;
             };
-            if guard.mode == ShellMode::Widget {
-                if let Ok(pos) = window.outer_position() {
-                    if pos.x > -10000 && pos.y > -10000 {
-                        guard.widget_pos = Some((pos.x, pos.y));
-                        save_persisted_widget_pos(pos.x, pos.y);
+            let was_player = guard.mode == ShellMode::Player;
+            if was_player && !force_layout {
+                (guard.player_size.0, guard.player_size.1, true)
+            } else {
+                if guard.mode == ShellMode::Widget {
+                    if let Ok(pos) = window.outer_position() {
+                        if pos.x > -10000 && pos.y > -10000 {
+                            guard.widget_pos = Some((pos.x, pos.y));
+                            save_persisted_widget_pos(pos.x, pos.y);
+                        }
                     }
                 }
+                guard.suppress_tracking = true;
+                guard.mode = ShellMode::Player;
+                (guard.player_size.0, guard.player_size.1, false)
             }
-            guard.suppress_tracking = true;
-            guard.mode = ShellMode::Player;
-            guard.player_size
         };
+
+        // Already in Player mode: never resize, recenter, unminimize, or steal focus
+        if already_player {
+            let _ = window.set_always_on_top(player_pinned);
+            return;
+        }
 
         let _ = window.set_always_on_top(player_pinned);
         let _ = window.set_shadow(true);
@@ -268,7 +305,7 @@ impl WindowShellState {
     }
 
     fn apply_audio_mini_mode(&self, window: &WebviewWindow) {
-        {
+        let saved_mini_pos = {
             let Ok(mut guard) = self.inner.lock() else {
                 return;
             };
@@ -288,7 +325,8 @@ impl WindowShellState {
             }
             guard.suppress_tracking = true;
             guard.mode = ShellMode::AudioMini;
-        }
+            guard.audio_mini_pos
+        };
 
         if window.is_fullscreen().unwrap_or(false) {
             let _ = window.set_fullscreen(false);
@@ -301,18 +339,21 @@ impl WindowShellState {
 
         let _ = window.set_min_size(None::<Size>);
         let _ = window.set_resizable(false);
-        let _ = window.set_shadow(true);
+        // Pure transparent frameless floating hand-drawn sketchbook card (no rectangular OS box)
+        let _ = window.set_shadow(false);
         let _ = window.set_always_on_top(true);
 
         #[cfg(target_os = "windows")]
-        configure_windows_dwm_surface(window, false);
+        configure_windows_dwm_surface(window, true);
 
         let _ = window.set_size(Size::Logical(LogicalSize::new(
             AUDIO_MINI_WIDTH,
             AUDIO_MINI_HEIGHT,
         )));
 
-        if let Some(pos) =
+        if let Some((mx, my)) = saved_mini_pos {
+            let _ = window.set_position(Position::Physical(PhysicalPosition::new(mx, my)));
+        } else if let Some(pos) =
             compute_pip_bottom_right(window, AUDIO_MINI_WIDTH, AUDIO_MINI_HEIGHT)
         {
             let _ = window.set_position(Position::Physical(pos));

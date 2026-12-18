@@ -1,7 +1,6 @@
 import { type DragEvent, type WheelEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LiquidGlassDefs } from "@/design-system/LiquidGlassDefs";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import { usePlayerController } from "@/core/usePlayerController";
 import { TopBar } from "@/components/hud/TopBar";
 import { ControlIsland } from "@/components/hud/ControlIsland";
@@ -11,9 +10,11 @@ import { AudioSettingsDrawer } from "@/components/hud/AudioSettingsDrawer";
 import { ToastPill } from "@/components/hud/ToastPill";
 import { WindowResizeHandles } from "@/components/hud/WindowResizeHandles";
 import { SanctuaryStage } from "@/stages/SanctuaryStage";
+import { LibraryStage } from "@/stages/LibraryStage";
 import { CinemaStage } from "@/stages/CinemaStage";
 import { SoundscapeStage } from "@/stages/SoundscapeStage";
 import "./app.css";
+import "./styles/sketch-stages.css";
 
 export function App() {
   const player = usePlayerController();
@@ -41,7 +42,7 @@ export function App() {
   };
 
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    if (!player.media) return;
+    if (!player.media || player.stage === "library") return;
     const target = e.target as HTMLElement;
     if (
       target.closest(".control-island") ||
@@ -63,13 +64,16 @@ export function App() {
   };
 
   const isWidgetMode = player.stage === "sanctuary";
+  const isLibraryMode = player.stage === "library";
   const isCompactFloating = player.isPip || player.isAudioMini;
 
   const shellTheme = isWidgetMode
     ? "widget"
-    : player.stage === "soundscape"
-      ? "soundscape"
-      : "cinema";
+    : isLibraryMode
+      ? "library"
+      : player.stage === "soundscape"
+        ? "soundscape"
+        : "cinema";
 
   const isWindowExpanded = !isWidgetMode && (player.isMaximized || player.isFullscreen);
 
@@ -87,19 +91,18 @@ export function App() {
       onDrop={handleDrop}
       onWheel={handleWheel}
     >
-      {/* Precision Apple rounded chamfered glass bevel framing the player window */}
-      {!isWidgetMode && <div className="window-chamfer-frame" aria-hidden="true" />}
+      {/* Crisp subtle window hairline frame (hidden in transparent floating sprite & audio mini) */}
+      {!isWidgetMode && !player.isAudioMini && (
+        <div className="window-chamfer-frame" aria-hidden="true" />
+      )}
 
       {/* 8-direction invisible edge & corner resize handles for frameless Windows resizing */}
       <WindowResizeHandles disabled={isWidgetMode || isWindowExpanded || player.isAudioMini} />
 
-      {/* Global procedural optical refraction filter definitions */}
-      <LiquidGlassDefs />
-
-      {/* Frameless Floating Top Bar (hidden in widget, PiP & AudioMini modes) */}
-      {!isWidgetMode && !isCompactFloating && (
+      {/* Frameless Floating Hand-Drawn Top Bar (hidden in widget, library, PiP & AudioMini) */}
+      {!isWidgetMode && !isLibraryMode && !isCompactFloating && (
         <TopBar
-          visible={player.stage !== "cinema" || player.hudVisible}
+          visible={player.hudVisible}
           stage={player.stage}
           media={player.media}
           playlistIndex={player.activeIndex}
@@ -107,7 +110,7 @@ export function App() {
           isMaximized={player.isMaximized}
           isFullscreen={player.isFullscreen}
           isPinned={player.isPinned}
-          onBack={() => void player.returnToSanctuary()}
+          onBack={() => void player.openLibrary()}
           onOpenFile={() => void player.openFilePicker()}
           onTogglePlaylist={player.togglePlaylistDrawer}
           onTogglePin={() => void player.togglePin()}
@@ -118,10 +121,10 @@ export function App() {
         />
       )}
 
-      {/* Fleeting Liquid Glass HUD feedback pill */}
+      {/* Fleeting Hand-Drawn HUD feedback stamp */}
       {!isWidgetMode && !player.isAudioMini && <ToastPill toast={player.toast} />}
 
-      {/* Three Adaptive Stages */}
+      {/* Four Adaptive Stages: Sprite | Library | Cinema | Soundscape */}
       <main className="stage-viewport">
         <AnimatePresence mode="wait">
           {player.stage === "sanctuary" && (
@@ -129,7 +132,43 @@ export function App() {
               key="sanctuary"
               isDraggingFile={player.isDraggingFile}
               errorMessage={player.errorMessage}
-              onOpenFile={(filter) => void player.openFilePicker(filter)}
+              onOpenHome={() => void player.openLibrary()}
+              onClose={player.handleClose}
+            />
+          )}
+
+          {player.stage === "library" && (
+            <LibraryStage
+              key="library"
+              activeMedia={player.media}
+              activeAudioMeta={player.audioMeta}
+              isPlaying={player.isPlaying}
+              hasMultiple={player.playlist.length > 1}
+              isDraggingFile={player.isDraggingFile}
+              recentItems={player.recentItems}
+              isMaximized={player.isMaximized}
+              isFullscreen={player.isFullscreen}
+              isPinned={player.isPinned}
+              audioOutput={player.audioOutput}
+              audioDevices={player.audioDevices}
+              prefs={player.prefs}
+              onRefreshAudioDevices={player.refreshAudioDevices}
+              onSelectAudioOutputDevice={player.selectAudioOutputDevice}
+              onToggleWasapiExclusive={player.toggleWasapiExclusive}
+              onUpdatePrefs={player.updatePrefs}
+              onPlayItems={(paths, activePath, sourceLabel) =>
+                void player.playFromLibrary(paths, activePath, sourceLabel)
+              }
+              onPlaySinglePath={(path) => void player.openLocalPaths([path])}
+              onClearRecent={player.clearRecentItems}
+              onResumePlaybackView={() => void player.closeLibrary()}
+              onTogglePlay={() => player.togglePlay(false)}
+              onPrevious={player.playPrevious}
+              onNext={() => player.playNext(true)}
+              onOpenFilePicker={() => void player.openFilePicker()}
+              onTogglePin={() => void player.togglePin()}
+              onMinimize={player.handleMinimize}
+              onToggleMaximize={() => void player.handleToggleMaximize()}
               onClose={player.handleClose}
             />
           )}
@@ -143,6 +182,10 @@ export function App() {
               isPlaying={player.isPlaying}
               streamSrc={player.resolvedSrc}
               currentTime={player.currentTime}
+              duration={player.duration}
+              muted={player.muted}
+              volume={player.volume}
+              seekStep={player.prefs.seekStep}
               subtitleCues={player.subtitleCues}
               videoSettings={player.videoSettings}
               isLoading={player.isLoading}
@@ -167,9 +210,12 @@ export function App() {
                 }
                 player.togglePlay(withPulse);
               }}
+              onSeekTo={player.seekTo}
+              onSeekBy={player.seekBy}
+              onToggleMute={player.toggleMute}
               onToggleFullscreen={() => void player.toggleFullscreen()}
               onTogglePip={() => void player.togglePip()}
-              onClose={player.handleClose}
+              onStopAndCollapse={() => void player.quitApp()}
               onOpenFile={() => void player.openFilePicker()}
               onInstallCodec={() => void player.installCodecAndRetry()}
             />
@@ -208,7 +254,8 @@ export function App() {
               onNext={() => player.playNext(true)}
               onSeekTo={player.seekTo}
               onToggleAudioMini={() => void player.toggleAudioMini()}
-              onClose={player.handleClose}
+              onToggleFullscreen={() => void player.toggleFullscreen()}
+              onStopAndCollapse={() => void player.quitApp()}
               onOpenFile={() => void player.openFilePicker()}
               onInstallCodec={() => void player.installCodecAndRetry()}
             />
@@ -216,8 +263,8 @@ export function App() {
         </AnimatePresence>
       </main>
 
-      {/* Floating Right-Edge Liquid Glass Playlist Drawer */}
-      {!isCompactFloating && (
+      {/* Floating Right-Edge Hand-Drawn Playlist Drawer */}
+      {!isCompactFloating && !isLibraryMode && (
         <PlaylistDrawer
           open={player.playlistOpen}
           items={player.playlist}
@@ -231,7 +278,7 @@ export function App() {
         />
       )}
 
-      {/* IINA-Inspired Monochrome Quick Video Settings Drawer */}
+      {/* Hand-Drawn Monochrome Video Quick Settings Drawer */}
       {player.stage === "cinema" && !player.isPip && (
         <VideoSettingsDrawer
           open={player.videoSettingsOpen}
@@ -280,7 +327,7 @@ export function App() {
         />
       )}
 
-      {/* Monochrome Hi-Fi Audio Settings & 10-Band EQ Drawer */}
+      {/* Hand-Drawn Monochrome Hi-Fi Audio Settings & 10-Band EQ Drawer */}
       {player.stage === "soundscape" && !player.isAudioMini && (
         <AudioSettingsDrawer
           open={player.audioSettingsOpen}
@@ -307,11 +354,11 @@ export function App() {
         />
       )}
 
-      {/* Unified Floating Liquid Glass Control Island */}
+      {/* Unified Floating Hand-Drawn Control Island */}
       <AnimatePresence>
-        {player.media && !isCompactFloating && (
+        {player.media && !isLibraryMode && !isCompactFloating && (
           <ControlIsland
-            visible={player.stage !== "cinema" || player.hudVisible}
+            visible={player.hudVisible}
             stage={player.stage}
             useMpv={player.useMpv}
             useNativeAudio={player.useNativeAudio}
@@ -367,9 +414,9 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Active drag overlay when media is already playing */}
+      {/* Active drag overlay when window is expanded (playing or library) */}
       <AnimatePresence>
-        {player.isDraggingFile && player.media && (
+        {player.isDraggingFile && !isWidgetMode && (
           <motion.div
             className="global-drop-overlay"
             initial={{ opacity: 0 }}
@@ -377,16 +424,14 @@ export function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
           >
-            <LiquidGlass
-              refract="deep"
-              variant="luminous"
-              radius={28}
-              interactive={false}
+            <SketchPanel
+              shape="card"
+              elevation="raised"
               className="global-drop-card"
               contentClassName="global-drop-card-inner"
             >
-              <span>松手切换播放</span>
-            </LiquidGlass>
+              <span>松手立即播放</span>
+            </SketchPanel>
           </motion.div>
         )}
       </AnimatePresence>

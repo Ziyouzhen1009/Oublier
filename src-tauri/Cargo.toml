@@ -1,7 +1,7 @@
 [package]
 name = "oublier"
-version = "0.1.0"
-description = "Oublier — Minimalist Liquid Glass Local Media Player"
+version = "0.2.0"
+description = "Oublier — Minimalist Hand-Drawn Local Video & Audio Player"
 authors = ["Ziyouzhen1009"]
 edition = "2021"
 

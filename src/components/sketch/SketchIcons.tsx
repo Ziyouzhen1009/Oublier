@@ -685,11 +685,52 @@ export function SketchSlidersIcon({ size = 17, className = "" }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <path d="M4.2 7.1 C8.8 6.9 14.8 7 19.8 7.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="9.2" cy="7.1" r="2.2" fill="rgba(16, 18, 24, 0.9)" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="9.2" cy="7.1" r="2.2" fill="var(--sketch-icon-bg, #15171c)" stroke="currentColor" strokeWidth="1.8" />
       <path d="M4.2 12.2 C9.4 12 15.2 12.1 19.8 12.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="15.2" cy="12.1" r="2.2" fill="rgba(16, 18, 24, 0.9)" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="15.2" cy="12.1" r="2.2" fill="var(--sketch-icon-bg, #15171c)" stroke="currentColor" strokeWidth="1.8" />
       <path d="M4.2 17.3 C9.2 17.1 14.8 17.2 19.8 17.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="11.1" cy="17.2" r="2.2" fill="rgba(16, 18, 24, 0.9)" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="11.1" cy="17.2" r="2.2" fill="var(--sketch-icon-bg, #15171c)" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn rotating chalk loop spinner for cinema loading state.
+ */
+export function SketchSpinnerIcon({ size = 38, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 40 40"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Subtle full hand-drawn chalk guide circle */}
+      <path
+        d="M20.4 5.4 C28.8 5.1 35 11.7 34.7 20.2 C34.4 28.6 28.1 34.9 19.7 34.7 C11.4 34.5 5.2 28.2 5.4 19.8 C5.6 11.6 12.1 5.7 20.4 5.4 Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeDasharray="4 4.5"
+        opacity="0.34"
+      />
+      {/* Active bold hand-drawn ink arc */}
+      <path
+        d="M20.2 5.4 C27.8 5.2 33.9 10.6 34.6 18.2 C34.9 21.1 34.2 24.1 32.8 26.5"
+        stroke="currentColor"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      {/* Loose secondary pen stroke along the arc */}
+      <path
+        d="M22.4 7.1 C28.4 7.4 32.7 12.1 33.1 18.4"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        opacity="0.6"
+      />
     </svg>
   );
 }
@@ -1086,6 +1127,472 @@ export function SketchPlayTriangle({
         <path d="M26 36 L19 31" stroke="currentColor" />
         <path d="M31 27 L27 19" stroke="currentColor" />
       </motion.g>
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn local media shelf / library icon for floating sprite orb & TopBar.
+ */
+export function SketchLibraryIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M4.2 5.4 C4 9.6 4.1 14.4 4.3 18.6 C5.8 18.9 7.2 18.8 8.6 18.6 C8.8 14.2 8.7 9.6 8.5 5.4 C7.1 5.1 5.6 5.2 4.2 5.4 Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10.4 5.2 C10.2 9.8 10.3 14.2 10.5 18.6 C11.9 18.9 13.4 18.8 14.7 18.5 C14.9 14.1 14.8 9.6 14.5 5.2 C13.2 4.9 11.7 5 10.4 5.2 Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16.2 6.2 C16.9 10.4 17.8 14.5 18.8 18.6 C20.1 18.4 21 18.1 21.8 17.7 C20.8 13.6 19.9 9.5 19.1 5.5 C18.1 5.7 17.1 5.9 16.2 6.2 Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M3.2 20.6 C9.4 20.2 15.2 20.3 21.4 20.5"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchSearchIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M10.6 4.4 C14.3 4.2 17.2 7.1 17 10.8 C16.8 14.5 13.9 17.2 10.2 17 C6.6 16.8 3.9 13.9 4.2 10.2 C4.5 6.6 7.1 4.6 10.6 4.4 Z"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15.4 15.3 L19.8 19.7"
+        stroke="currentColor"
+        strokeWidth="2.15"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchClockIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12.2 4.1 C16.8 3.9 20.1 7.6 19.9 12.1 C19.7 16.7 16.2 20.1 11.7 19.9 C7.2 19.7 3.9 16.2 4.1 11.7 C4.3 7.3 7.8 4.3 12.2 4.1 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 7.6 L11.9 12.2 L15.2 14.1"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SketchGridIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M4.5 4.8 L10.4 4.6 L10.3 10.4 L4.6 10.5 Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M13.6 4.6 L19.4 4.8 L19.5 10.3 L13.7 10.4 Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M4.6 13.7 L10.3 13.6 L10.4 19.4 L4.5 19.3 Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M13.7 13.6 L19.5 13.7 L19.3 19.4 L13.6 19.3 Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function SketchListIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <circle cx="5.2" cy="7.2" r="1.35" fill="currentColor" />
+      <path d="M9 7.2 C12.8 6.9 16.4 7 19.6 7.3" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="5.2" cy="12.2" r="1.35" fill="currentColor" />
+      <path d="M9 12.2 C12.8 11.9 16.4 12 19.6 12.3" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="5.2" cy="17.2" r="1.35" fill="currentColor" />
+      <path d="M9 17.2 C12.8 16.9 16.4 17 19.6 17.3" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function SketchPlusIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M12.1 5.2 C11.9 9.5 12 14.3 12.2 18.8" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M5.2 12.1 C9.5 11.8 14.3 11.9 18.8 12.2" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn monochrome vinyl record SVG with organic concentric grooves & chalk hatching.
+ * `tone="dark"` (default) uses chalk strokes for matte-charcoal stage;
+ * `tone="light"` uses charcoal-ink outer sketch strokes for pure-white paper cards.
+ */
+export function SketchVinylArtwork({
+  size = 176,
+  className = "",
+  tone = "dark",
+}: IconProps & { tone?: "dark" | "light" }) {
+  const outerStroke = tone === "light" ? "#1c1e24" : "#f3f4f7";
+  const discFill = tone === "light" ? "#1c1e24" : "#14161b";
+  const grooveStroke = "#f3f4f7";
+  const labelFill = "#ffffff";
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 200 200" fill="none" className={className} aria-hidden="true">
+      {/* Matte deep vinyl disc body */}
+      <path
+        d="M101 10 C152 9 191 49 190 101 C189 152 149 191 98 190 C47 189 9 150 10 99 C11 48 51 11 101 10 Z"
+        fill={discFill}
+        stroke={outerStroke}
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      {/* Loose outer double-line sketch stroke */}
+      <path
+        d="M97 6.5 C150 5.5 194 47 193 100 C192 153 151 193.5 99 193 C46 192.5 6.5 151 7 98"
+        stroke={outerStroke}
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        opacity={tone === "light" ? "0.52" : "0.45"}
+      />
+      {/* Hand-drawn concentric vinyl grooves */}
+      <circle cx="100" cy="100" r="76" stroke={grooveStroke} strokeWidth="1.15" strokeDasharray="18 7 34 6" opacity="0.34" />
+      <circle cx="100" cy="100" r="64" stroke={grooveStroke} strokeWidth="1.15" strokeDasharray="28 9 16 7" opacity="0.28" />
+      <circle cx="100" cy="100" r="52" stroke={grooveStroke} strokeWidth="1.15" strokeDasharray="22 8 30 6" opacity="0.32" />
+      <circle cx="100" cy="100" r="41" stroke={grooveStroke} strokeWidth="1.05" strokeDasharray="14 6 24 8" opacity="0.24" />
+      {/* Subtle diagonal chalk sheen hatching on upper-left & lower-right */}
+      <g stroke={grooveStroke} strokeWidth="1.4" strokeLinecap="round" opacity="0.42">
+        <path d="M44 62 L62 44" />
+        <path d="M36 78 L78 36" />
+        <path d="M42 86 L86 42" />
+        <path d="M124 158 L158 124" />
+        <path d="M136 160 L160 136" />
+      </g>
+      {/* Chalk-white center paper label */}
+      <path
+        d="M100.5 68 C118.5 67.5 132.5 82 132 100.5 C131.5 118.5 117.5 132.5 99.5 132 C81.5 131.5 67.5 117.5 68 99.5 C68.5 81.5 82.5 68.5 100.5 68 Z"
+        fill={labelFill}
+        stroke="#1c1e24"
+        strokeWidth="2.2"
+      />
+      <circle cx="100" cy="100" r="24" stroke="#1c1e24" strokeWidth="1.15" strokeDasharray="4 4" opacity="0.52" />
+      {/* Miniature music note doodle on label */}
+      <path d="M105 89 V101" stroke="#1c1e24" strokeWidth="1.8" strokeLinecap="round" opacity="0.72" />
+      <path d="M105 89 L111 87.5" stroke="#1c1e24" strokeWidth="1.8" strokeLinecap="round" opacity="0.72" />
+      {/* Spindle hole */}
+      <circle cx="100" cy="100" r="6" fill="#1c1e24" stroke="#1c1e24" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn articulated turntable tonearm SVG.
+ */
+export function SketchTonearmSvg({ className = "" }: { className?: string }) {
+  return (
+    <svg width="74" height="128" viewBox="0 0 74 128" fill="none" className={className} aria-hidden="true">
+      {/* Pivot base */}
+      <circle cx="48" cy="22" r="13" fill="#15171c" stroke="#f3f4f7" strokeWidth="2.2" />
+      <circle cx="48" cy="22" r="5.5" fill="#f3f4f7" />
+      {/* Counterweight */}
+      <rect x="42" y="4" width="12" height="7" rx="2.5" fill="#15171c" stroke="#f3f4f7" strokeWidth="1.75" />
+      {/* S-curved hand-drawn arm tube */}
+      <path
+        d="M47 34 C46 58 43 74 28 96"
+        stroke="#f3f4f7"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M49.5 35 C48.5 58 45.5 75 30.5 97"
+        stroke="#08090c"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      {/* Cartridge headshell */}
+      <path
+        d="M23 93 L33 99 L22 117 L12 111 Z"
+        fill="#f3f4f7"
+        stroke="#15171c"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M18 103 L26 108" stroke="#15171c" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn wavy chalk underline for active lyric line in the Lyrics Notebook.
+ */
+export function SketchWaveUnderline({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      width="160"
+      height="10"
+      viewBox="0 0 160 10"
+      fill="none"
+      preserveAspectRatio="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M2 6.5 C24 2.8 46 8.2 72 5.2 C98 2.4 126 7.8 158 4.4"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M6 8.2 C38 5.2 78 8.6 150 6.2"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinecap="round"
+        opacity="0.46"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Charming hand-drawn film clapboard illustration for Library video card fallback.
+ */
+export function SketchClapboardArtwork({
+  size = 56,
+  className = "",
+  tone = "dark",
+}: IconProps & { tone?: "dark" | "light" }) {
+  const stroke = tone === "light" ? "#1c1e24" : "#f3f4f7";
+  const bodyFill = tone === "light" ? "#ffffff" : "#1a1d25";
+  const topFill = tone === "light" ? "#f4f5f7" : "#15171c";
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      {/* Slate body */}
+      <path
+        d="M10 24 L54 24 C55.4 34 55 44 53.6 52.5 C40 53.8 24 53.6 10.6 52.4 C9.4 43 9.2 33 10 24 Z"
+        fill={bodyFill}
+        stroke={stroke}
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      {/* Hinged top clapper */}
+      <path
+        d="M9 17.5 L51.5 10.5 L53 19.5 L10.5 24.5 Z"
+        fill={topFill}
+        stroke={stroke}
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      {/* Diagonal clapper stripes */}
+      <path d="M18 16.5 L21 23 M28 14.8 L31 21.8 M38 13 L41 20.4 M46 11.8 L48.5 19.2" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
+      {/* Mini play triangle inside slate */}
+      <path
+        d="M27.5 32.5 L27.8 45.5 L39.5 39 Z"
+        stroke={stroke}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Miniature Oublier triangle home nav icon for the collapsible sidebar.
+ */
+export function SketchHomeTriangleIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M6.4 5.2 C6.1 9.8 6.1 14.5 6.5 18.9 C6.7 19.8 7.5 20.1 8.4 19.5 C12.4 17.2 16.2 14.9 19.5 12.7 C20.3 12.2 20.3 11.4 19.4 10.9 C15.8 8.7 11.8 6.6 7.8 4.6 C6.9 4.2 6.4 4.5 6.4 5.2 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M8.4 11.6 L11.4 8.6 M8.6 15.6 L14.4 10.6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" opacity="0.72" />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn monochrome Artist silhouette / portrait icon for Local Music sub-tab.
+ */
+export function SketchArtistIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12.2 4.6 C14.6 4.4 16.3 6.2 16.2 8.6 C16.1 10.9 14.3 12.6 11.9 12.5 C9.5 12.4 7.8 10.7 7.9 8.4 C8 6.1 9.8 4.8 12.2 4.6 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4.8 19.6 C5.3 15.9 8.2 14.2 12 14.2 C15.8 14.2 18.7 15.9 19.2 19.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn monochrome Album sleeve + peeking vinyl icon for Local Music sub-tab.
+ */
+export function SketchAlbumIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M4.2 5.6 C7.8 5.3 11.8 5.4 15.4 5.7 C15.7 9.6 15.6 14.4 15.3 18.4 C11.7 18.7 7.8 18.6 4.3 18.3 C4 14.2 4 9.7 4.2 5.6 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M15.8 7.5 C18.5 7.9 20.2 9.8 20.1 12.1 C20 14.4 18.4 16.3 15.7 16.6"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <circle cx="9.8" cy="12" r="2.1" stroke="currentColor" strokeWidth="1.5" opacity="0.7" />
+    </svg>
+  );
+}
+
+/**
+ * Miniature perched Oublier Floating Triangle Companion for the Living Sprite AudioMini.
+ * Shares exact visual DNA with the desktop floating triangle sprite (white paper + dark ink hatching).
+ */
+export function SketchSpriteCompanion({
+  size = 34,
+  energized = false,
+  className = "",
+}: IconProps & { energized?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Crisp white sketchbook paper fill */}
+      <path
+        d="M11 8.5 C10.4 18.4 10.3 29.2 11.1 39.2 C11.3 41.1 12.6 41.8 14.3 40.9 C23.6 35.8 32.4 30.8 40.2 25.9 C41.9 24.8 41.9 23.1 40.1 22.1 C31.7 17.3 22.2 12.4 13.2 7.8 C11.6 7 11 7.4 11 8.5 Z"
+        fill="#ffffff"
+      />
+      {/* Signature upper-edge diagonal pen hatching */}
+      <g stroke="#1c1e24" strokeLinecap="round" opacity={energized ? 0.92 : 0.78}>
+        <path d="M13.5 14.2 L20.5 12" strokeWidth="1.45" />
+        <path d="M13.6 18.2 L26.5 14.5" strokeWidth="1.45" />
+        <path d="M16.4 21.8 L32.2 17.8" strokeWidth="1.4" />
+        <path d="M22.2 24.5 L36.8 21.2" strokeWidth="1.35" />
+      </g>
+      {/* Primary dark ink double-contour */}
+      <path
+        d="M11 8.5 C10.4 18.4 10.3 29.2 11.1 39.2 C11.3 41.1 12.6 41.8 14.3 40.9 C23.6 35.8 32.4 30.8 40.2 25.9 C41.9 24.8 41.9 23.1 40.1 22.1 C31.7 17.3 22.2 12.4 13.2 7.8 C11.6 7 11 7.4 11 8.5 Z"
+        stroke="#1c1e24"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12.5 6.8 C11.9 17.4 11.4 28.4 10.8 38.2 C10.7 39.4 11.8 39.7 13.1 39.1 C23.1 34.4 32.8 29.3 41.5 24.4"
+        stroke="#2f323b"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        opacity="0.82"
+      />
+      {/* Tiny joyous hover sparkles */}
+      {energized && (
+        <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M42 9 L44 13 M40.5 11.5 L45 10.2" />
+          <path d="M5 10 L2.5 7.5" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Tiny floating eighth-note doodle drifting above the Living Sprite AudioMini while playing.
+ */
+export function SketchTinyNoteIcon({ size = 14, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 18 18" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M9.6 13.2 V4.2 C11.6 4.4 13.4 5.4 14.1 6.9"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <ellipse cx="7.4" cy="13.4" rx="2.5" ry="1.9" transform="rotate(-16 7.4 13.4)" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn monochrome Settings Gear icon for the left sidebar bottom slot.
+ */
+export function SketchGearIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12.1 8.4 C14.1 8.3 15.7 9.9 15.6 12 C15.5 14.1 13.9 15.7 11.9 15.6 C9.9 15.5 8.3 13.9 8.4 11.9 C8.5 9.9 10.1 8.5 12.1 8.4 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 3.5 V5.9 M12 18.1 V20.5 M3.5 12 H5.9 M18.1 12 H20.5 M5.9 6.1 L7.7 7.8 M16.3 16.2 L18.1 18 M18.1 6 L16.3 7.8 M7.7 16.2 L5.9 18.1"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Hand-drawn monochrome Shield icon for Permissions & Privacy settings.
+ */
+export function SketchShieldIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12 3.8 C14.8 5.2 17.4 5.9 19.6 6.2 C19.4 12.4 17.2 17.2 12 20.4 C6.8 17.2 4.6 12.4 4.4 6.2 C6.6 5.9 9.2 5.2 12 3.8 Z"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.8 12.1 L11.1 14.3 L15.4 9.7"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

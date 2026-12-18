@@ -1,6 +1,6 @@
 export type MediaKind = "video" | "audio";
 
-export type StageMode = "sanctuary" | "cinema" | "soundscape";
+export type StageMode = "sanctuary" | "library" | "cinema" | "soundscape";
 
 export type PlayMode = "sequence" | "loop-one" | "shuffle";
 
@@ -50,6 +50,72 @@ export interface ExternalLyricsPayload {
   lines: LyricLine[];
   synced: boolean;
   label: string;
+}
+
+export interface OnlineLyricCandidate {
+  id: string;
+  provider: "netease" | "lrclib" | string;
+  title: string;
+  artist: string;
+  album: string | null;
+  duration: number | null;
+  synced: boolean;
+  bilingual: boolean;
+  preview: string;
+  rawLrc: string;
+}
+
+export interface OnlineLyricsResult {
+  lines: LyricLine[];
+  synced: boolean;
+  source: string;
+  matchedTitle: string;
+  matchedArtist: string;
+  rawLrc: string;
+}
+
+export interface LibraryFolder {
+  path: string;
+  label: string;
+  exists: boolean;
+  isDefault: boolean;
+}
+
+export interface LibraryMediaItem {
+  id: string;
+  path: string;
+  title: string;
+  extension: string;
+  kind: MediaKind;
+  mimeType: string;
+  fileSize: number;
+  streamUrl: string;
+  coverUrl: string | null;
+  thumbUrl: string | null;
+  folderPath: string;
+  folderLabel: string;
+  parentName: string;
+  modifiedMs: number;
+  artist: string | null;
+  album: string | null;
+  trackNumber: number | null;
+  durationSec: number | null;
+}
+
+export interface LibraryScanPayload {
+  folders: LibraryFolder[];
+  items: LibraryMediaItem[];
+  truncated: boolean;
+}
+
+export interface RecentMediaItem {
+  path: string;
+  title: string;
+  kind: MediaKind;
+  extension: string;
+  fileSize: number;
+  playedAt: number;
+  parentName: string;
 }
 
 export interface PlaybackPlan {
@@ -166,6 +232,7 @@ export interface PlaybackPreferences {
   hwdec: HwdecMode;
   subScale: number;
   subPos: number;
+  autoOnlineLyrics: boolean;
 }
 
 export const DEFAULT_VIDEO_EQ: VideoEqPayload = {
@@ -185,6 +252,7 @@ export const DEFAULT_PLAYBACK_PREFS: PlaybackPreferences = {
   hwdec: "auto-safe",
   subScale: 1,
   subPos: 95,
+  autoOnlineLyrics: true,
 };
 
 export interface AudioOutputDevice {

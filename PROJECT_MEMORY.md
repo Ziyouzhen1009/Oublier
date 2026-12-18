@@ -1,17 +1,24 @@
 # Oublier 项目记忆（Project Memory）
-> 最后更新：2026-12-17 | 当前版本：`v0.1.0`（待发 `v0.2.0`） | 分支：`main`（与 `origin/main` 已同步）
+> 最后更新：2026-12-18 | 当前版本：`v0.2.0` | 分支：`main`（已提交并推送 `v0.2.0` Tag 触发 Release）
 
 ## 1. 项目定位与技术栈
-- **定位**：Windows 本地桌面极简视频 / 音频播放器（手绘手账风 + 液态玻璃浮层）
+- **定位**：Windows 本地桌面极简视频 / 音频播放器（纯黑白手绘手账风）
 - **仓库**：`https://github.com/Ziyouzhen1009/Oublier`
 - **技术栈**：Tauri 2（Rust 后端 + Windows WebView2）+ React 19 + TypeScript 5.8 + Vite 6 + `motion` + 离线内置字体 `@fontsource/zcool-kuaile`（站酷快乐体）
 
 ## 2. 用户审美与不可违背的约束（最高优先级）
-- **纯黑白极简手绘美学（不可违背）**：已取消三套配色切换，全应用统一为**纯净黑白单色**（炭黑手绘墨线 `#1c1e24` + 素白纸底 `#ffffff` + 深色观影画布 + 烟熏光学液态玻璃），拒绝多余彩色装饰与文字堆砌。
-- **桌面悬浮精灵形态（最新核心架构）**：取消传统桌面端大白主页启动方式，启动即在桌面右侧以 **100% 透明无框置顶浮窗（`176×212`）** 悬浮呈现「黑白手绘双轮廓排线三角 + 手绘斜线投影」（三角内部衬素白纸底防深浅壁纸干扰，周围完全透明无任何方框或系统 1px 灰边）；平时零文字零按钮，悬停时仅在投影下方轻盈浮现 1 枚黑白迷你退出圆键 `×`。
-- **浮窗 ↔ 播放窗闭环**：轻点三角选文件、按住拖动自由换位并持久化记忆位置、拖入视频/音频直接展开为圆角阴影播放窗口；播放态点击右上角 `×` 停止播放并优雅收回桌面悬浮三角；点击浮窗悬停迷你 `×` 才是退出软件。
-- **视频页强可读性**：视频态悬浮液态玻璃（`ControlIsland` / 字幕菜单 / 播放列表 / 顶部胶囊）统一采用「烟熏光学液态玻璃」（`brightness(0.56-0.64)` + 深烟熏底色 + 边缘微暗托底），确保纯白 PPT / 课件画面下所有文字与按钮清晰锐利。
-- **全站手绘统一**：悬浮三角、底影、窗口控制键及播放页控制按钮统一使用定制黑白手绘 SVG（`SketchIcons.tsx`）；应用图标固定为「素白手账」方案。
+- **手绘手账美学（不可违背）**：彻底取消液态玻璃与多余花哨装饰，全界面统一使用站酷快乐体（`var(--font-sketch)`）：
+  - **主界面 / 首页与音乐播放页（彩晕柔焦 + 纯黑白旋转手绘圆盘）**：
+    - **首页**：原封面彩色柔焦模糊氛围背景 + 居中旋转的纯黑白钢笔手绘圆形唱片（带唱片纹与轴心孔，`SketchCoverCanvas`）+ 唱片正下方 3 枚无外框手绘圆形控制键（上一首 / 播放暂停 / 下一首），首页隐藏底部横条；切往其他页时，中央手绘唱片通过 Framer Motion `LayoutGroup` + `layoutId="oublier-vinyl-disc"` 物理弹簧飞入左下角横条。
+    - **媒体书架与设置页**：纯白画布（`#ffffff`）+ 墨黑线条（`#1c1e24`）+ 左侧可折叠 `54px` 浅灰侧栏（`#f2f3f5`，底部「设置」入口）；设置页**无顶部分栏**，精简保留 **音频输出**、**播放交互** 与 **开源与许可** 三块。
+    - **音乐播放页（`SoundscapeStage`）**：完整延续首页视觉——彩色柔焦模糊封面背景 + 左侧旋转纯黑白钢笔手绘圆形唱片与歌名/歌手 + 右侧无框悬浮墨黑手绘歌词（带手绘波浪下划线）；无操作 2.6 秒后自动隐藏顶部栏与底部控制岛，仅留唱片与歌词沉浸展示；支持 `F` 键、底栏全屏按钮与双击空白背景全屏，大屏/全屏下唱片与歌词等比铺满全屏，唤醒后的 HUD 同步采用素白手绘纸风格。
+  - **视频播放与桌面小窗（哑光炭黑手账风）**：视频播放页（`CinemaStage` / PiP）与浮动音乐小窗（`AudioMini`）延续哑光深炭纸底（`#15171c` / `#0e1015`）+ 素白双线手绘框 + 45° 斜线排线投影（`SketchPanel`）。
+- **启动与关闭交互闭环（最高优先级）**：
+  - **启动即见主界面**：点开软件图标第一步直接进入融合后的**素白手绘主界面**（默认 `首页`，左侧一键切换 `本地视频` / `本地音乐` / `最近播放` / `本地文件夹` / 底部 `设置`）。
+  - **关闭主界面 → 折叠为桌面悬浮精灵**：空闲时点击主界面右上 `×` 收折为桌面透明悬浮三角精灵（`176×212`）；轻点悬浮精灵重新展开主界面，拖入文件秒播，悬停仅现单枚退出 `×` 彻底退出软件。
+  - **播放态关闭 → 灵动精灵小窗继续播放；小窗关闭 → 直接退出软件**：播放大窗点右上 `×` 无缝收缩为手绘小窗继续播放；**在小窗（音乐小窗或视频 PiP）点击 `×` 则直接退出 Oublier**（不再绕回三角浮窗）；点击大窗左上 `←` 返回主界面（听歌时后台无缝续播）。
+  - **小窗与浮窗视觉联动**：音乐小窗（`408×128` 透明无框）化身为**旋转手绘黑胶 + 趴在唱片边缘随节拍呼吸的迷你 Oublier 三角精灵 + 飘浮小音符 + 底部手绘底影 + 支持长歌词自适应平滑左右滚动（Marquee）且悬停展开操控条的实时歌词丝带**；轻点黑胶播放/暂停、双击展开大窗。
+- **无感静默在线歌词**：绝不向用户展示搜词框、加载提示或来源标签；歌曲缺失本地/内嵌歌词时后台静默自动联网匹配（网易云 + LRCLIB）并平滑填补到无框悬浮手绘歌词区。
 
 ## 3. 本地环境与开发/启动习惯
 - **工具链**：Node.js（`C:\Program Files\nodejs\npm.cmd`）、Rust（`C:\Users\Oublier\.cargo\bin\cargo.exe`）、Visual Studio Community 2026。
@@ -19,54 +26,49 @@
 - **本地构建命令**（`src-tauri/Cargo.toml` 已启用 `default = ["custom-protocol"]`）：
   1. `npm.cmd run build`（PowerShell 必须用 `npm.cmd` 避开 `npm.ps1` 策略）
   2. `cargo build --release --manifest-path src-tauri\Cargo.toml --offline`
-- **发版机制**：推送 `v*` 标签触发 `.github/workflows/release.yml`（`windows-latest` + `softprops/action-gh-release@v2`），自动编译并发布 NSIS 安装包（`*-setup.exe`）、MSI 安装包（`*.msi`）与单文件便携版（`*-portable.exe`）。
+- **发版机制**：推送 `v*` 标签触发 `.github/workflows/release.yml`（`windows-latest` + `softprops/action-gh-release@v2`），自动编译并发布 NSIS 安装包、MSI 安装包与单文件便携版。
 
 ## 4. 核心目录与关键文件地图
-- `src/App.tsx`：三态舞台调度、全局拖放、滚轮调音与窗口关闭分流
-- `src/stages/SanctuaryStage.tsx`：桌面右侧纯透明悬浮手绘精灵（黑白悬浮呼吸三角 + 逆向呼吸手绘斜线投影 + 轻点选片/按住拖拽分流 + 悬停黑白迷你退出圆键）
-- `src-tauri/src/mpv_ffi.rs`：零额外依赖的 Windows `libmpv-2.dll` 动态加载器与 `zhongfly/mpv-winbuild` 一键自动下载安装器（`%LOCALAPPDATA%\Oublier\bin\libmpv-2.dll`）
-- `src-tauri/src/mpv_host.rs`：Win32 同步底层视频宿主窗口（`OublierMpvHost` + `SetWindowSubclass` 监听主窗 `WM_WINDOWPOSCHANGED`/`WM_SIZE`/`WM_ACTIVATE`，零延迟跟随缩放/拖动/置顶/圆角）
-- `src-tauri/src/mpv_engine.rs`：原生 `libmpv` 视频解码内核（`vo=gpu-next` + `d3d11` + `hwdec=auto-safe`、事件线程推送 `oublier://mpv-state`、原生 `libass`/PGS 字幕、多音轨、画面比例/旋转/镜像/调色、A-B 循环、逐帧步进与 PNG 截图）
-- `src-tauri/src/audio_dsp.rs`：纯 Rust 立体声实时 DSP 管线（10 段 RBJ Biquad 图形均衡器、前级增益、声道平衡、单声道、防削波软限幅、Bit-Perfect 透明直通判定、32f/32i/24i/16i PCM 打包器与实时 RMS 能量提取）
-- `src-tauri/src/audio_engine.rs`：Rust 原生 Hi-Fi 音频引擎（`symphonia` 原生解码 FLAC/ALAC/WAV/AIFF/MP3/AAC/Vorbis/MKA + FFmpeg PCM 兜底 APE/WMA/Opus/AC3/DTS/WV + `wasapi` 共享/Bit-Perfect 独占双模式、设备实时热切换、切歌 Crossfade、变速重采样与热插拔自动恢复）
-- `src-tauri/src/window_shell.rs`：单窗口四态无缝切换引擎（`Widget` 透明悬浮三角 ↔ `Player` 圆角播放窗 ↔ `Pip` 迷你视频画中画 `480×270` ↔ `AudioMini` 桌边迷你歌词胶囊 `372×92`）
-- `src/components/hud/VideoSettingsDrawer.tsx`：借鉴 IINA Quick Settings 的黑白烟熏视频快捷设置抽屉（画面 / 音频 / 字幕 / 工具四页，含断点续播、A-B 循环、逐帧、截图、画中画、硬件解码与交互习惯）
-- `src/components/hud/AudioSettingsDrawer.tsx`：黑白烟熏 Hi-Fi 音频设置抽屉（10 段垂直推子 EQ + 6 套预设 + 前级/平衡/单声道/软限幅 / Windows WASAPI 输出设备列表与独占模式开关 / Crossfade 淡入淡出、睡眠定时与迷你歌词胶囊）
-- `src/stages/CinemaStage.tsx`：双模全画幅视频舞台（启用 `libmpv` 时纯透明画布直接透出底层 D3D11VA 硬解视频并支持迷你 PiP 悬停控制；无 DLL 时无缝回退 WebView2 + FFmpeg 流）
-- `src/stages/SoundscapeStage.tsx`：Hi-Fi 音频舞台（由 Rust DSP 实时 RMS 驱动律动光晕唱片、专辑封面取色、Apple Music 式同步滚动歌词、Hi-Fi 采样率/Bit-Perfect 徽章，以及 `AudioMini` 桌边迷你歌词悬浮胶囊形态）
-- `src/components/sketch/SketchIcons.tsx`：全站黑白手绘 SVG 图标库与悬浮双轮廓排线播放三角
-- `src/components/hud/TopBar.tsx` / `ControlIsland.tsx` / `PlaylistDrawer.tsx`：顶部浮条、底部 60fps 悬浮控制岛（含进度条悬停缩略图预览与 A-B 循环区间标注）、右侧液态玻璃播放列表抽屉
-- `src/core/usePlayerController.ts`：统一三引擎播放状态机（原生 `libmpv` 视频 + Rust `symphonia/wasapi` Hi-Fi 音频 + WebView2/FFmpeg 兜底）、断点续播、EQ/输出配置持久化、睡眠定时与专业快捷键
-- `src-tauri/src/lib.rs`：Tauri 命令注册（全套 `mpv_*` 与 `audio_*` 接口）、原生拖放与退出清理
-- `src-tauri/src/media.rs`：扩展媒体分类（支持 MKV/AVI/MOV/FLV/TS/M2TS/WMV/RMVB/MPEG/VOB/3GP/MXF 及 WMA/APE/AIFF/AC3/DTS 等）、同目录自然排序扫描（如 `E2` 在 `E10` 前）、多文件/文件夹聚合
-- `src-tauri/src/media_server.rs`：Rust 异步 `127.0.0.1` 本地流媒体服务（原生 Byte-Range `/media/...` + FFmpeg 实时 fMP4 `/transcode/...` + 封面 `/cover/...` + 视频进度条缩略图 `/thumb/...`）
-- `src-tauri/src/transcoder.rs`：FFmpeg 探测（含内封字幕元数据）与 4 级智能解码策略引擎（`Direct` / `RemuxCopy` / `RemuxAudio` / `Transcode` / `AudioTranscode` + 图形字幕烧录）及内置一键下载安装器
-- `src-tauri/src/subtitles.rs`：同目录外挂字幕自动发现、UTF-8/UTF-16/GB18030(GBK) 多编码解码、SRT/VTT/ASS 解析（自动过滤 ASS 矢量绘图代码）与内封字幕流提取
-- `src-tauri/src/audio_meta.rs`：音频元数据、内嵌/目录专辑封面提取（`/cover/...`）与外挂 `.lrc`/内嵌歌词同步解析（支持双语合并、多时间戳、`[offset:]`、多编码）
-- `src/components/hud/WindowResizeHandles.tsx`：无边框窗口 8 方向边缘/四角原生缩放热区
-- `.github/workflows/release.yml`：Windows 自动构建与 GitHub Release 发布流
+- `src/App.tsx`：四态舞台调度（`library` 融合主界面 / `sanctuary` 桌面悬浮精灵 / `cinema` / `soundscape`）、全局拖放与滚轮调音
+- `src/design-system/SketchPanel.tsx` / `sketch-panel.css`：纯黑白哑光深炭手绘底板系统（用于深色播放态 HUD、抽屉与音乐小窗歌词丝带）
+- `src/styles/sketch-stages.css`：极简无框手绘音频舞台、灵动黑胶精灵小窗、手绘 PiP 以及素白手绘主界面/媒体书架（含艺人/专辑视图）全部样式
+- `src/stages/LibraryStage.tsx`：融合素白手绘主界面与本地媒体书架（`54px` 可折叠 `≡` 侧栏、`首页` 经典大三角、`本地视频`、`本地音乐` 含 `全部歌曲 / 艺人 / 专辑` 三级筛选与艺人/专辑详情下钻、`最近播放`、`本地文件夹` 与底部后台播放条）
+- `src/stages/SanctuaryStage.tsx`：关窗后收折的桌面纯透明手绘三角精灵（轻点展开主界面、拖入秒播、按住挪位、悬停单枚退出 `×`）
+- `src/stages/CinemaStage.tsx`：双模全画幅视频舞台（`libmpv` D3D11VA 硬解 / WebView2 兜底 + 手绘 PiP 悬停控制条）
+- `src/stages/SoundscapeStage.tsx`：延续首页彩晕柔焦背景 + 旋转手绘圆形唱片 + 右侧无框悬浮墨黑手绘歌词（大屏铺满全屏、无操作隐藏 HUD、双击空白全屏）与灵动黑胶精灵小窗（`AudioMini`）
+- `src/components/settings/SettingsView.tsx`：无顶部分栏的单页极简纯白手绘设置页，仅保留 **音频输出**（WASAPI 输出设备与独占模式）、**播放交互**（视频断点续播、自动静默歌词）与 **开源与许可**（MIT 与真实第三方组件声明）
+- `src/components/sketch/SketchCoverCanvas.tsx`：纯前端 `fetch(mode:'cors') -> Blob -> Canvas` 实时黑白钢笔素描生成器（Color-Dodge 铅笔底 + 3×3 Sobel 钢笔轮廓 + 45° 斜线排线阴影 + 内存 LRU 缓存），规避 WebView2 非 CORS 图片缓存冲突
+- `src/components/sketch/SketchIcons.tsx`：全站黑白手绘 SVG 图标、双色调（`dark`/`light`）黑胶/打板器、迷你精灵伴侣、飘浮音符、艺人/专辑图标与首页大三角
+- `src/components/hud/TopBar.tsx` / `ControlIsland.tsx` / `PlaylistDrawer.tsx` / `ToastPill.tsx` / `VideoSettingsDrawer.tsx` / `AudioSettingsDrawer.tsx`：全套统一手绘浮卡 HUD（已彻底移除 `LiquidGlass`）
+- `src/core/usePlayerController.ts`：三引擎播放状态机、后台静默在线寻词、启动主界面与关窗收精灵/小窗分流
+- `src-tauri/src/library.rs`：本地媒体书架扫描器 + 纯 Rust `symphonia` 音频标签（标题/艺人/专辑/曲目号/时长）提取与持久化缓存（`%LOCALAPPDATA%\Oublier\library-meta-cache.json`）
+- `src-tauri/src/lyrics_online.rs`：零依赖 Windows 原生 WinHTTP FFI 双源在线歌词引擎（网易云 + LRCLIB 并行检索与 `%LOCALAPPDATA%\Oublier\lyrics-cache` 离线缓存）
+- `src-tauri/src/window_shell.rs`：单窗口四态引擎（启动 `Player` 主界面 ↔ 透明无框 `Widget` `176×212` ↔ `Pip` `480×270` ↔ 透明无框 `AudioMini` `408×128`，支持小窗收精灵原地位置衔接）
+- `src-tauri/src/media_server.rs` / `mpv_*.rs` / `audio_*.rs` / `lib.rs`：本地流媒体与封面/缩略图缓存、`libmpv` 硬解、Rust `symphonia+wasapi` Hi-Fi 音频与命令注册
 
 ## 5. 当前进度快照
 - **已完成**：
-  - 全站黑白手绘 SVG 图标 + 离线站酷快乐体 + 「素白手账」应用图标
-  - 桌面右侧悬浮手绘精灵改版（启动即纯透明无框悬浮黑白三角 + 手绘斜线投影 + 自由拖拽记位置 + 拖入/点选展开播放 + 关闭收回浮窗 + 悬停黑白退出圆键）
-  - 无边框窗口 8 方向顺滑缩放/拖动、最大化/全屏冲突修复、视频页烟熏液态玻璃强可读性（纯白 PPT 画面清晰锐利）
-  - 同目录自动扫描自然排序 + 拖入多文件/文件夹 + 60fps 悬浮控制岛 + 右侧播放列表抽屉（顺序/单曲循环/随机）
-  - 全格式智能解码兜底引擎（FFmpeg 4 级策略）与完整内封/外挂字幕 + `.lrc`/内嵌歌词同步 + 真实专辑封面提取
-  - **视频方案 B（原生 `libmpv` 硬件硬解内核 + IINA 式视频设置系统）**：零依赖动态加载 `libmpv-2.dll`（已部署至 `%LOCALAPPDATA%\Oublier\bin\libmpv-2.dll`）+ Win32 `OublierMpvHost` 同步底层窗口，实现 D3D11VA/HDR 零转码硬解、原生 `libass`/PGS 字幕、多音轨、画面比例/旋转/镜像/调色、150% 音量增益、音画/字幕延迟微调、A-B 片段循环、逐帧步进、高清截图、断点续播、悬停进度条缩略图预览与迷你画中画（PiP）
-  - **音频方案 B（Rust 原生 Hi-Fi 后端 `symphonia` + `wasapi` + 音频设置与迷你歌词胶囊）**：原生无损解码（FLAC/ALAC/WAV/AIFF/MP3/AAC/Vorbis + FFmpeg PCM 全格式兜底）、10 段 RBJ Biquad 图形均衡器 + 6 套预设、前级增益/平衡/单声道/防削波软限幅、Windows WASAPI 输出设备热切 + Bit-Perfect 独占直通 DAC（暂停/退出自动释放设备）、切歌 Crossfade 淡入淡出、睡眠定时（含 5 秒轻柔淡出）以及 `372×92` 桌边迷你悬浮歌词/封面胶囊
-  - GitHub Actions Windows 自动发版流水线（`.github/workflows/release.yml`）与首版 `v0.1.0` Release 发布
-- **进行中 / 未完成**：待明日继续实测 Rust 原生 Hi-Fi 音频后端、10 段 EQ、WASAPI 独占/设备切换与迷你歌词胶囊，按需微调后发版 `v0.2.0`
-- **Git / Release 状态**：今日全套改动已提交并推送至 `origin/main`（工作区干净）；最新 Release 为 `v0.1.0`
+  - 全面去除液态玻璃，统一手绘手账视觉（哑光深炭视频页/小窗 + 素白主界面/媒体书架/设置页 + 彩晕柔焦手绘圆盘首页与音乐播放页）
+  - 首页升级为「彩色柔焦封面背景 + 居中旋转手绘圆形唱片 + 3 枚无外框手绘圆钮」，并实现首页 ↔ 其他页圆形唱片物理飞入左下角横条动效；修复缓存竞态闪黑与媒体书架滚动条/窗口缩放热区冲突
+  - 本地音乐新增行业标准的 `全部歌曲 / 艺人 / 专辑` 分类与详情下钻（`symphonia` 真实标签与本地缓存）；设置页精简为无顶部分栏的纯白单页（音频输出 / 播放交互 / 开源与许可）
+  - 音乐播放页延续首页彩晕背景与旋转手绘圆盘 + 右侧无框悬浮墨黑手绘歌词，匹配素白手绘 HUD，支持无操作 2.6 秒自动隐藏全部控件、大屏/全屏自适应铺满（`F` 键 / 全屏按钮 / 双击空白背景）
+  - 彻底静默化在线歌词检索，音乐小窗支持长歌词自适应左右滚动（Marquee）且关闭小窗直接退出软件
+  - 修复 Windows WASAPI 独占模式事件驱动未等待硬件事件导致音频极速快进的 Bug；修复最小化后台切歌误弹窗口抢焦点的 Bug
+  - 版本号统一升级至 `0.2.0` 并更新 `.github/workflows/release.yml` 发版说明
+- **进行中 / 未完成**：无阻塞项，GitHub Actions 自动构建发布 `v0.2.0` Windows 安装包与便携版
+- **Git / Release 状态**：全部改动已提交并推送 `main` 与 `v0.2.0` 标签，触发自动 Release 构建
 
 ## 6. 避坑指南（已解决的典型问题）
-- **PowerShell `npm` 拦截**：始终使用 `npm.cmd`（或绝对路径 `C:\Program Files\nodejs\npm.cmd`）避免 `npm.ps1` 执行策略报错。
+- **PowerShell `npm` 拦截**：始终使用 `npm.cmd` 避免 `npm.ps1` 执行策略报错。
 - **编译 `os error 5` 文件占用**：用户未关闭运行中的 `oublier.exe` 时 `cargo build --release` 会报权限拒绝，提醒用户关闭旧窗口后再编译。
-- **沙箱网络限制**：`git push` 等联网操作需在沙箱外执行；普通本地编译、测试和 `git status/add/commit` 在沙箱内即可完成。
-- **窗口控制冲突**：已修复右上角最大化/还原/最小化按钮在全屏态及拖拽区被拦截的问题，新增顶部交互按钮需加 `onMouseDown={(e) => e.stopPropagation()}`。
-- **Windows 11 纯透明无框悬浮精灵关键点**：`widget` 模式下必须同时设置 `set_shadow(false)`、`DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_NONE (1)`、`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_DONOTROUND (1)`、`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE (0xFFFFFFFE)`，且**不能**在 `set_shadow(false)` 后再调 `DwmExtendFrameIntoClientArea(-1)`，否则 Win11 会画出 1px 灰框或矩形阴影；`player` 模式下再恢复 `set_shadow(true)` 与 `DWMWCP_ROUND`；无边框缩放由 `WindowResizeHandles` + `core:window:allow-start-resize-dragging` 实现。
-- **Windows 11 Tauri 2 + `libmpv` 透明 HUD 叠加关键点**：`tao` 对透明窗口启用了 `DwmEnableBlurBehindWindow`，若把 `libmpv` 塞进同父级 `WS_CHILD` 容易与 WebView2 DirectComposition 发生遮挡冲突；采用独立的 `WS_POPUP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT` 底层宿主窗口，并通过 `SetWindowSubclass` 在主窗 `WM_WINDOWPOSCHANGED` 同期执行 `SetWindowPos(video_hwnd, main_hwnd, ...)` 紧锁在透明 WebView2 正后方，同时将 `.oublier-shell[data-theme="cinema"][data-mpv="true"]` 与 `.cinema-stage[data-mpv="true"]` 设为 `background: transparent`，可 100% 稳定实现 DWM 原生透明叠加与零延迟跟随；动态 `LoadLibraryW` 加载 `libmpv-2.dll` 无需 `clang`/bindgen，保持离线极速编译；下载 GitHub 资源时 Windows 优先用 PowerShell `Invoke-WebRequest` 自动走系统代理，配合系统内置 `tar.exe` 解压 `.7z`。
+- **无框窗口缩放边缘 vs 滚动条冲突**：`.window-resize-layer` 位于 `z-index: 95`，右侧 `.resize-edge-e` 必须严格控制在 `4px` 以内，且主滚动区（如 `.lib-scroll-area`）需保留 `margin-right: 7px` 安全间隙，才能保证滚动条拖拽顺滑不抢光标。
+- **Windows 11 纯透明无框浮窗关键点**：`widget` 与 `audiomini` 模式下均需同时设置 `set_shadow(false)`、`DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_NONE (1)`、`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_DONOTROUND (1)`、`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE (0xFFFFFFFE)`，且 `.oublier-shell` 背景为 `transparent`。
+- **启动模式与 `widget_pos` 保护**：`WindowShellState::new()` 初始 `mode` 必须设为 `ShellMode::Player`，避免启动调用 `initialize_as_player` 时误将初始窗口坐标覆写进持久化 `widget_pos`。
+- **WebView2 图片 CORS 缓存冲突**：同一本地 `/cover/` 或 `/thumb/` URL 被普通 `<img>` 缓存后再用 `<img crossOrigin="anonymous">` 加载到 Canvas 会触发 Chromium 跨域缓存拦截；解法：`media_server.rs` 响应头增加 `Vary: Origin`，且 `SketchCoverCanvas.tsx` 使用 `fetch(src, { mode: "cors", cache: "no-store" }) -> Blob -> ObjectURL` 加载绘制。
+- **React 父子 `useEffect` 竞态导致圆盘闪黑**：勿在父组件单独维护 `sketchStatus` 并在 `useEffect` 重置，改为由 `SketchCoverCanvas` 同步读取内存 `SKETCH_DATA_CACHE` 并自带 `fallback` 与 stale-while-revalidate。
+- **最小化切歌误弹窗口**：`usePlayerController.ts` 中启动级 `useEffect`（调用 `showAndFocusWindow()` 并订阅原生拖放/窗口尺寸）严禁依赖会随 `media` 变化的 `openLocalPaths`，必须通过 `openLocalPathsRef` 保持 `[]` 仅挂载执行一次；同时 `window_shell.rs::apply_player_mode` 在已处于 `ShellMode::Player`（非首次初始化）时禁止重设位置/抢焦点。
+- **WASAPI 独占事件驱动模式 `GetCurrentPadding()` 恒为 0**：Windows `EventsExclusive` 双缓冲模式下 `get_available_space_in_frames()` 始终返回完整 `buffer_frames` 而不归零，不能依赖 `avail == 0` 才调用 `wait_for_event`（否则 CPU 狂转导致声音百倍快进）；必须启动前先预填一帧静音，并在每次循环先阻塞等待硬件事件后再写入整块 `buffer_frames`。
+- **Tokio 异步中勿跨 `await` 持标准 `RwLock` 锁**：`media_server.rs` 查内存缓存需先 `cloned()` 释放锁再异步写入 socket。
 
 ## 7. 下一步待办（按优先级）
-- [ ] 用户实测 Rust 原生 Hi-Fi 音频解码、10 段均衡器 EQ、WASAPI 独占/设备切换、Crossfade 淡入淡出、睡眠定时与桌边迷你歌词胶囊
-- [ ] 更新 `.github/workflows/release.yml`（按需自动打包 `libmpv-2.dll`），整理提交所有改动并发布 `v0.2.0` Release
+- [ ] 观察 GitHub Actions `v0.2.0` Release 构建产物（NSIS / MSI / 便携版）并按需扩展新功能（如可选自动打包 `libmpv-2.dll`、全局快捷键或系统媒体键 SMTC 集成）

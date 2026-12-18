@@ -8,8 +8,12 @@ import {
   VIDEO_EXTS,
   type AudioMetadataPayload,
   type ExternalLyricsPayload,
+  type LibraryFolder,
+  type LibraryScanPayload,
   type MediaItem,
   type MediaKind,
+  type OnlineLyricCandidate,
+  type OnlineLyricsResult,
   type PlaybackPlan,
   type PlaylistPayload,
   type SubtitleCue,
@@ -124,6 +128,100 @@ export async function loadExternalLyrics(path: string): Promise<ExternalLyricsPa
     throw new Error("仅桌面端支持加载本地歌词文件");
   }
   return invoke<ExternalLyricsPayload>("load_external_lyrics", { path });
+}
+
+export async function lyricsAutoFetch(params: {
+  mediaPath: string;
+  title: string;
+  artist?: string | null;
+  album?: string | null;
+  duration?: number | null;
+}): Promise<OnlineLyricsResult | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<OnlineLyricsResult | null>("lyrics_auto_fetch", {
+    mediaPath: params.mediaPath,
+    title: params.title,
+    artist: params.artist ?? null,
+    album: params.album ?? null,
+    duration: params.duration && params.duration > 0 ? params.duration : null,
+  });
+}
+
+export async function lyricsSearchOnline(
+  query: string,
+  duration?: number | null
+): Promise<OnlineLyricCandidate[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<OnlineLyricCandidate[]>("lyrics_search_online", {
+    query,
+    duration: duration && duration > 0 ? duration : null,
+  });
+}
+
+export async function lyricsApplyOnline(params: {
+  mediaPath: string;
+  rawLrc: string;
+  source: string;
+  matchedTitle: string;
+  matchedArtist: string;
+}): Promise<OnlineLyricsResult> {
+  if (!isTauriRuntime()) {
+    throw new Error("仅桌面端支持应用在线歌词");
+  }
+  return invoke<OnlineLyricsResult>("lyrics_apply_online", params);
+}
+
+export async function libraryGetFolders(): Promise<LibraryFolder[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<LibraryFolder[]>("library_get_folders");
+}
+
+export async function libraryAddFolder(path: string): Promise<LibraryFolder[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<LibraryFolder[]>("library_add_folder", { path });
+}
+
+export async function libraryRemoveFolder(path: string): Promise<LibraryFolder[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<LibraryFolder[]>("library_remove_folder", { path });
+}
+
+export async function libraryScan(): Promise<LibraryScanPayload> {
+  if (!isTauriRuntime()) {
+    return { folders: [], items: [], truncated: false };
+  }
+  return invoke<LibraryScanPayload>("library_scan");
+}
+
+export async function libraryOpenPlaylist(params: {
+  paths: string[];
+  activePath: string;
+  sourceLabel: string;
+}): Promise<PlaylistPayload> {
+  if (!isTauriRuntime()) {
+    throw new Error("仅桌面端支持打开本地媒体库");
+  }
+  return invoke<PlaylistPayload>("library_open_playlist", params);
+}
+
+export async function getMediaArtworkUrl(path: string): Promise<string | null> {
+  if (!isTauriRuntime() || !path) return null;
+  try {
+    return await invoke<string | null>("get_media_artwork_url", { path });
+  } catch {
+    return null;
+  }
+}
+
+export async function openFolderDialog(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await open({
+    multiple: false,
+    directory: true,
+    title: "添加本地媒体文件夹",
+  });
+  if (!selected || Array.isArray(selected)) return null;
+  return selected;
 }
 
 export async function openLyricsFileDialog(): Promise<ExternalLyricsPayload | null> {

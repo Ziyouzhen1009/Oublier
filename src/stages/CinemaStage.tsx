@@ -1,15 +1,30 @@
-import { useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
+import {
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import {
   SketchCloseIcon,
   SketchFolderIcon,
+  SketchForward10Icon,
   SketchPauseIcon,
   SketchPipIcon,
   SketchPlayMiniIcon,
+  SketchRewind10Icon,
+  SketchSpinnerIcon,
+  SketchVolumeIcon,
 } from "@/components/sketch/SketchIcons";
 import { isInteractiveDragTarget, startWindowDrag } from "@/bridge/windowBridge";
-import type { MediaItem, SubtitleCue, VideoSettingsState } from "@/core/types";
+import {
+  formatTime,
+  type MediaItem,
+  type SubtitleCue,
+  type VideoSettingsState,
+} from "@/core/types";
 
 interface CinemaStageProps {
   media: MediaItem;
@@ -18,6 +33,10 @@ interface CinemaStageProps {
   isPlaying: boolean;
   streamSrc: string | null;
   currentTime: number;
+  duration: number;
+  muted: boolean;
+  volume: number;
+  seekStep: number;
   subtitleCues: SubtitleCue[];
   videoSettings: VideoSettingsState;
   isLoading: boolean;
@@ -28,9 +47,12 @@ interface CinemaStageProps {
   centerPulse: { id: number; kind: "play" | "pause" } | null;
   bindMediaElement: (el: HTMLMediaElement | null) => void;
   onTogglePlay: (withPulse: boolean) => void;
+  onSeekTo: (time: number, commit?: boolean) => void;
+  onSeekBy: (delta: number) => void;
+  onToggleMute: () => void;
   onToggleFullscreen: () => void;
   onTogglePip: () => void;
-  onClose: () => void;
+  onStopAndCollapse: () => void;
   onOpenFile: () => void;
   onInstallCodec: () => void;
 }
@@ -42,6 +64,10 @@ export function CinemaStage({
   isPlaying,
   streamSrc,
   currentTime,
+  duration,
+  muted,
+  volume,
+  seekStep,
   subtitleCues,
   videoSettings,
   isLoading,
@@ -52,13 +78,17 @@ export function CinemaStage({
   centerPulse,
   bindMediaElement,
   onTogglePlay,
+  onSeekTo,
+  onSeekBy,
+  onToggleMute,
   onToggleFullscreen,
   onTogglePip,
-  onClose,
+  onStopAndCollapse,
   onOpenFile,
   onInstallCodec,
 }: CinemaStageProps) {
   const clickTimerRef = useRef<number | null>(null);
+  const pipBarRef = useRef<HTMLDivElement | null>(null);
 
   const activeSubtitles = useMemo(() => {
     if (useMpv || subtitleCues.length === 0) return [];
@@ -128,6 +158,19 @@ export function CinemaStage({
     void startWindowDrag();
   };
 
+  const handlePipBarPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (duration <= 0) return;
+    e.stopPropagation();
+    const rect = pipBarRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    onSeekTo(ratio * duration, true);
+  };
+
+  const pipProgressPct =
+    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+  const volLevel = muted || volume === 0 ? "mute" : volume < 0.5 ? "low" : "high";
+
   return (
     <motion.section
       className="stage cinema-stage"
@@ -160,58 +203,108 @@ export function CinemaStage({
         />
       )}
 
-      {/* Minimal hover-only PiP overlay */}
+      {/* Hand-drawn PiP mini frame & hover controls */}
       {isPip && (
-        <div className="pip-overlay-layer" onMouseDown={handlePipDragMouseDown}>
-          <div className="pip-top-actions">
-            <button
-              type="button"
-              className="pip-action-btn"
-              onClick={onTogglePip}
-              title="还原大窗 (P)"
-              aria-label="还原大窗"
-            >
-              <SketchPipIcon size={14} active />
-            </button>
-            <button
-              type="button"
-              className="pip-action-btn"
-              onClick={onClose}
-              title="收回桌面浮窗"
-              aria-label="收回桌面浮窗"
-            >
-              <SketchCloseIcon size={14} />
-            </button>
-          </div>
-          <button
-            type="button"
-            className="pip-center-play"
-            onClick={() => onTogglePlay(false)}
-            title={isPlaying ? "暂停" : "播放"}
-            aria-label={isPlaying ? "暂停" : "播放"}
-          >
-            {isPlaying ? (
-              <SketchPauseIcon size={20} />
-            ) : (
-              <SketchPlayMiniIcon size={22} className="play-orb-sketch-tri" />
-            )}
-          </button>
-        </div>
-      )}
-
-      {/* Subtle fading edge scrims when HUD is shown to anchor controls over pure-white slides */}
-      {!isPip && (
         <>
+          <div className="pip-sketch-frame" aria-hidden="true" />
           <div
-            className="cinema-hud-scrim cinema-hud-scrim-top"
-            data-visible={hudVisible ? "true" : "false"}
-            aria-hidden="true"
-          />
-          <div
-            className="cinema-hud-scrim cinema-hud-scrim-bottom"
-            data-visible={hudVisible ? "true" : "false"}
-            aria-hidden="true"
-          />
+            className="pip-overlay-layer"
+            onMouseDown={handlePipDragMouseDown}
+            onDoubleClick={onTogglePip}
+          >
+            {/* Top row: compact hand-drawn title stamp + Mute / Expand / Stop */}
+            <div className="pip-top-bar">
+              <div className="pip-title-chip" title={media.title}>
+                <SketchPlayMiniIcon size={13} className="pip-sprite-emblem" />
+                <span className="pip-title-text">{media.title}</span>
+              </div>
+
+              <div className="pip-top-actions" data-no-drag="true">
+                <button
+                  type="button"
+                  className="pip-action-btn"
+                  onClick={onToggleMute}
+                  title={muted ? "取消静音" : "静音"}
+                  aria-label="静音切换"
+                >
+                  <SketchVolumeIcon size={13.5} level={volLevel} />
+                </button>
+                <button
+                  type="button"
+                  className="pip-action-btn"
+                  onClick={onTogglePip}
+                  title="展开大窗 (P)"
+                  aria-label="展开大窗"
+                >
+                  <SketchPipIcon size={13.5} active />
+                </button>
+                <button
+                  type="button"
+                  className="pip-action-btn"
+                  onClick={onStopAndCollapse}
+                  title="关闭 Oublier"
+                  aria-label="关闭 Oublier"
+                >
+                  <SketchCloseIcon size={13.5} />
+                </button>
+              </div>
+            </div>
+
+            {/* Center transport stamps: -step, Play/Pause, +step */}
+            <div className="pip-center-row" data-no-drag="true">
+              <button
+                type="button"
+                className="pip-action-btn pip-skip-btn"
+                onClick={() => onSeekBy(-seekStep)}
+                title={`后退 ${seekStep} 秒`}
+                aria-label={`后退 ${seekStep} 秒`}
+              >
+                <SketchRewind10Icon size={15} />
+              </button>
+              <button
+                type="button"
+                className="pip-center-play"
+                onClick={() => onTogglePlay(false)}
+                title={isPlaying ? "暂停" : "播放"}
+                aria-label={isPlaying ? "暂停" : "播放"}
+              >
+                {isPlaying ? (
+                  <SketchPauseIcon size={20} />
+                ) : (
+                  <SketchPlayMiniIcon size={22} className="play-orb-sketch-tri" />
+                )}
+              </button>
+              <button
+                type="button"
+                className="pip-action-btn pip-skip-btn"
+                onClick={() => onSeekBy(seekStep)}
+                title={`前进 ${seekStep} 秒`}
+                aria-label={`前进 ${seekStep} 秒`}
+              >
+                <SketchForward10Icon size={15} />
+              </button>
+            </div>
+
+            {/* Bottom compact interactive hand-drawn scrub bar */}
+            <div className="pip-bottom-bar" data-no-drag="true">
+              <div
+                ref={pipBarRef}
+                className="pip-scrub-hit"
+                onPointerDown={handlePipBarPointerDown}
+                title="点击跳转进度"
+              >
+                <div className="pip-scrub-rail">
+                  <div
+                    className="pip-scrub-fill"
+                    style={{ width: `${pipProgressPct}%` }}
+                  />
+                </div>
+              </div>
+              <span className="pip-time-tag tabular-nums">
+                {formatTime(currentTime)} / {formatTime(duration)}
+              </span>
+            </div>
+          </div>
         </>
       )}
 
@@ -230,22 +323,20 @@ export function CinemaStage({
         </div>
       )}
 
-      {/* Fleeting Hand-Drawn Play Triangle / Pause confirmation pulse */}
+      {/* Fleeting Hand-Drawn Play Triangle / Pause confirmation stamp */}
       <AnimatePresence>
         {centerPulse && !isPip && (
           <motion.div
             key={centerPulse.id}
             className="center-pulse-anchor"
-            initial={{ opacity: 0, scale: 0.72 }}
-            animate={{ opacity: [0, 0.96, 0], scale: [0.76, 1.05, 1.18] }}
+            initial={{ opacity: 0, scale: 0.72, rotate: -6 }}
+            animate={{ opacity: [0, 0.98, 0], scale: [0.78, 1.04, 1.14], rotate: [-4, 1.5, 3] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
           >
-            <LiquidGlass
-              refract="soft"
-              variant="luminous"
-              radius={9999}
-              interactive={false}
+            <SketchPanel
+              shape="orb"
+              elevation="subtle"
               className="center-pulse-orb"
               contentClassName="center-pulse-orb-inner"
             >
@@ -254,26 +345,33 @@ export function CinemaStage({
               ) : (
                 <SketchPauseIcon size={30} />
               )}
-            </LiquidGlass>
+            </SketchPanel>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Minimal loading spinner */}
+      {/* Hand-drawn chalk loop loading indicator */}
       <AnimatePresence>
         {isLoading && !errorMessage && (
           <motion.div
             className="stage-center-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.92 }}
           >
-            <div className="liquid-spinner" />
+            <SketchPanel
+              shape="orb"
+              elevation="subtle"
+              className="cinema-spinner-orb"
+              contentClassName="cinema-spinner-orb-inner"
+            >
+              <SketchSpinnerIcon size={34} className="sketch-spinner-svg" />
+            </SketchPanel>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Graceful codec error overlay */}
+      {/* Graceful hand-drawn codec error card */}
       <AnimatePresence>
         {errorMessage && (
           <motion.div
@@ -282,9 +380,9 @@ export function CinemaStage({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
           >
-            <LiquidGlass
-              refract="soft"
-              radius={26}
+            <SketchPanel
+              shape="card"
+              elevation="raised"
               className="stage-error-card"
               contentClassName="stage-error-card-inner"
             >
@@ -294,7 +392,7 @@ export function CinemaStage({
                 {canInstallCodec && (
                   <button
                     type="button"
-                    className="primary-glass-btn"
+                    className="sketch-action-btn sketch-action-btn-primary"
                     onClick={onInstallCodec}
                     disabled={isInstallingCodec}
                   >
@@ -303,7 +401,7 @@ export function CinemaStage({
                 )}
                 <button
                   type="button"
-                  className="primary-glass-btn"
+                  className="sketch-action-btn"
                   onClick={onOpenFile}
                   disabled={isInstallingCodec}
                 >
@@ -311,7 +409,7 @@ export function CinemaStage({
                   <span>选择其他文件</span>
                 </button>
               </div>
-            </LiquidGlass>
+            </SketchPanel>
           </motion.div>
         )}
       </AnimatePresence>

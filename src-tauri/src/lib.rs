@@ -1,6 +1,8 @@
 mod audio_dsp;
 mod audio_engine;
 mod audio_meta;
+mod library;
+mod lyrics_online;
 mod media;
 mod media_server;
 mod mpv_engine;
@@ -16,6 +18,14 @@ use std::path::PathBuf;
 use audio_dsp::AudioDspConfig;
 use audio_engine::{list_output_devices, AudioOutputConfig, AudioOutputDevice, NativeAudioEngine};
 use audio_meta::{is_lyrics_file, load_external_lrc, AudioMetadataPayload, LyricLine};
+use library::{
+    add_library_folder, get_library_folders, remove_library_folder, scan_library, LibraryFolder,
+    LibraryScanPayload,
+};
+use lyrics_online::{
+    auto_fetch_online_lyrics, save_cached_online_lyrics, search_online_lyrics_candidates,
+    OnlineLyricCandidate, OnlineLyricsResult,
+};
 use media::{
     classify_media, extract_display_title, extract_folder_label, scan_directory_media,
     sort_media_paths, supported_extensions, MediaItem, PlaylistPayload, SupportedExtensions,
@@ -67,6 +77,25 @@ fn register_media_file(
 ) -> Result<MediaItem, String> {
     let path_buf = PathBuf::from(&path);
     build_media_item(&path_buf, &registry)
+}
+
+#[tauri::command]
+fn get_media_artwork_url(
+    path: String,
+    registry: State<'_, MediaRegistry>,
+) -> Option<String> {
+    let path_buf = PathBuf::from(&path);
+    if !path_buf.exists() || !path_buf.is_file() {
+        return None;
+    }
+    let (kind, mime_type, extension) = classify_media(&path_buf)?;
+    let (id, _) = registry
+        .register(path_buf, mime_type.to_string(), kind, extension)
+        .ok()?;
+    match kind {
+        media::MediaKind::Audio => Some(registry.cover_url_for(&id)),
+        media::MediaKind::Video => Some(format!("{}?t=6&w=960", registry.thumb_url_for(&id))),
+    }
 }
 
 #[tauri::command]
@@ -300,6 +329,116 @@ fn load_external_lyrics(path: String) -> Result<ExternalLyricsPayload, String> {
         lines,
         synced,
         label,
+    })
+}
+
+#[tauri::command]
+async fn lyrics_auto_fetch(
+    media_path: String,
+    title: String,
+    artist: Option<String>,
+    album: Option<String>,
+    duration: Option<f64>,
+) -> Result<Option<OnlineLyricsResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        auto_fetch_online_lyrics(
+            &media_path,
+            &title,
+            artist.as_deref(),
+            album.as_deref(),
+            duration,
+        )
+    })
+    .await
+    .map_err(|e| format!("在线歌词检索异常: {e}"))?
+}
+
+#[tauri::command]
+async fn lyrics_search_online(
+    query: String,
+    duration: Option<f64>,
+) -> Result<Vec<OnlineLyricCandidate>, String> {
+    tauri::async_runtime::spawn_blocking(move || search_online_lyrics_candidates(&query, duration))
+        .await
+        .map_err(|e| format!("在线搜索歌词异常: {e}"))
+}
+
+#[tauri::command]
+fn lyrics_apply_online(
+    media_path: String,
+    raw_lrc: String,
+    source: String,
+    matched_title: String,
+    matched_artist: String,
+) -> Result<OnlineLyricsResult, String> {
+    save_cached_online_lyrics(
+        &media_path,
+        &raw_lrc,
+        &source,
+        &matched_title,
+        &matched_artist,
+    )
+}
+
+#[tauri::command]
+fn library_get_folders() -> Vec<LibraryFolder> {
+    get_library_folders()
+}
+
+#[tauri::command]
+fn library_add_folder(path: String) -> Result<Vec<LibraryFolder>, String> {
+    add_library_folder(path)
+}
+
+#[tauri::command]
+fn library_remove_folder(path: String) -> Vec<LibraryFolder> {
+    remove_library_folder(path)
+}
+
+#[tauri::command]
+async fn library_scan(registry: State<'_, MediaRegistry>) -> Result<LibraryScanPayload, String> {
+    let reg = registry.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || scan_library(&reg))
+        .await
+        .map_err(|e| format!("媒体库扫描异常: {e}"))
+}
+
+#[tauri::command]
+fn library_open_playlist(
+    paths: Vec<String>,
+    active_path: String,
+    source_label: String,
+    registry: State<'_, MediaRegistry>,
+) -> Result<PlaylistPayload, String> {
+    if paths.is_empty() {
+        return Err("当前媒体列表为空".to_string());
+    }
+    let active_key = canonical_key(&PathBuf::from(&active_path));
+    let mut items = Vec::with_capacity(paths.len().min(MAX_PLAYLIST_ITEMS));
+    let mut active_index = 0usize;
+
+    for raw in paths.into_iter().take(MAX_PLAYLIST_ITEMS) {
+        let pb = PathBuf::from(&raw);
+        if let Ok(item) = build_media_item(&pb, &registry) {
+            if canonical_key(&pb) == active_key {
+                active_index = items.len();
+            }
+            items.push(item);
+        }
+    }
+
+    if items.is_empty() {
+        return Err("无法读取所选媒体文件".to_string());
+    }
+
+    Ok(PlaylistPayload {
+        items,
+        active_index,
+        source_label: if source_label.trim().is_empty() {
+            "媒体书架".to_string()
+        } else {
+            source_label
+        },
     })
 }
 
@@ -556,7 +695,7 @@ pub fn run() {
             app.manage(mpv_engine);
             app.manage(audio_engine);
             if let Some(window) = app.get_webview_window("main") {
-                shell_state.initialize_as_widget(&window);
+                shell_state.initialize_as_player(&window);
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -616,6 +755,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             register_media_file,
+            get_media_artwork_url,
             open_media_paths,
             get_supported_extensions,
             prepare_media_playback,
@@ -627,6 +767,14 @@ pub fn run() {
             get_bitmap_subtitle_stream_base,
             get_audio_metadata,
             load_external_lyrics,
+            lyrics_auto_fetch,
+            lyrics_search_online,
+            lyrics_apply_online,
+            library_get_folders,
+            library_add_folder,
+            library_remove_folder,
+            library_scan,
+            library_open_playlist,
             set_window_shell_mode,
             mpv_get_status,
             mpv_install_engine,

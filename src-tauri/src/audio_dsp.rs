@@ -309,6 +309,17 @@ pub enum PcmWireFormat {
     I16,
 }
 
+impl PcmWireFormat {
+    /// Exact byte size of one interleaved stereo (2-channel) PCM frame.
+    pub const fn bytes_per_stereo_frame(self) -> usize {
+        match self {
+            Self::F32 | Self::I32 => 8,
+            Self::I24Packed => 6,
+            Self::I16 => 4,
+        }
+    }
+}
+
 /// Pack interleaved stereo `f32` samples into target WASAPI byte stream.
 pub fn pack_stereo_samples(samples: &[f32], fmt: PcmWireFormat, out: &mut Vec<u8>) {
     out.clear();
@@ -390,12 +401,12 @@ mod tests {
         let samples = [0.5_f32, -0.5];
         let mut out = Vec::new();
         pack_stereo_samples(&samples, PcmWireFormat::F32, &mut out);
-        assert_eq!(out.len(), 8);
+        assert_eq!(out.len(), PcmWireFormat::F32.bytes_per_stereo_frame());
         pack_stereo_samples(&samples, PcmWireFormat::I32, &mut out);
-        assert_eq!(out.len(), 8);
+        assert_eq!(out.len(), PcmWireFormat::I32.bytes_per_stereo_frame());
         pack_stereo_samples(&samples, PcmWireFormat::I24Packed, &mut out);
-        assert_eq!(out.len(), 6);
+        assert_eq!(out.len(), PcmWireFormat::I24Packed.bytes_per_stereo_frame());
         pack_stereo_samples(&samples, PcmWireFormat::I16, &mut out);
-        assert_eq!(out.len(), 4);
+        assert_eq!(out.len(), PcmWireFormat::I16.bytes_per_stereo_frame());
     }
 }

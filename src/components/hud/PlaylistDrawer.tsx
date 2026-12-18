@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LiquidGlass } from "@/design-system/LiquidGlass";
+import { SketchPanel } from "@/design-system/SketchPanel";
 import {
   SketchCloseIcon,
   SketchFilmIcon,
@@ -61,9 +61,8 @@ export function PlaylistDrawer({
           onMouseLeave={() => onHoverChange(false)}
           onWheel={(e) => e.stopPropagation()}
         >
-          <LiquidGlass
-            refract="deep"
-            radius={26}
+          <SketchPanel
+            shape="drawer"
             className="playlist-drawer"
             contentClassName="playlist-drawer-inner"
           >
@@ -146,7 +145,7 @@ export function PlaylistDrawer({
                 );
               })}
             </div>
-          </LiquidGlass>
+          </SketchPanel>
         </motion.aside>
       )}
     </AnimatePresence>
